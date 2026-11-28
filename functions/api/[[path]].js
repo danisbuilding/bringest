@@ -135,6 +135,107 @@ async function ownedEvent(db, eventId, key) {
   return event ? { host, event } : null;
 }
 
+// ---- operator analytics --------------------------------------------------
+// Feeds gossip.bringest.com. Nothing here ever stores a title, a name, a note,
+// a key, a path or an IP: ids, kinds, counts and timings only.
+
+// One row per thing that happened. Rows outlive the event they describe, which
+// is the point: counts survive deletions and the retention sweep.
+async function logActivity(db, kind, hostId, eventId, detail = null) {
+  try {
+    await db
+      .prepare("INSERT INTO activity_log (at, kind, host_id, event_id, detail) VALUES (?, ?, ?, ?, ?)")
+      .bind(now(), kind, hostId || null, eventId || null, detail == null ? null : String(detail).slice(0, 40))
+      .run();
+  } catch {
+    // Logging must never fail a write the user is waiting on.
+  }
+}
+
+const VIEW_KINDS = new Set(["home", "host", "guest", "legal", "other"]);
+// Link-preview fetchers and crawlers rarely run the beacon, but some do, and the
+// headless browser used to record the demo always would.
+const NOT_A_PERSON = /bot|crawl|spider|slurp|headless|lighthouse|pingdom|preview|facebookexternalhit|whatsapp|telegram|discord|slack/i;
+// Histogram steps for the three Core Web Vitals; p75 is read back from these.
+const VITALS = {
+  lcp: { step: 100, max: 100 },  // ms, to 10s
+  inp: { step: 8, max: 125 },    // ms, to 1s
+  cls: { step: 0.01, max: 100 }, // score, to 1.0
+};
+
+let visitorSalt = null;
+async function saltFor(db) {
+  if (visitorSalt) return visitorSalt;
+  const fresh = Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+  await db.prepare("INSERT OR IGNORE INTO meta (k, v) VALUES ('visitor_salt', ?)").bind(fresh).run();
+  const row = await db.prepare("SELECT v FROM meta WHERE k = 'visitor_salt'").first();
+  visitorSalt = row.v;
+  return visitorSalt;
+}
+
+// A one-way hash of IP + browser + a secret that never leaves the database.
+// Stable, so a returning visitor is not counted twice; no cookie, nothing kept
+// on the device, and the IP itself is never written anywhere.
+async function visitorId(db, request) {
+  const ip = request.headers.get("cf-connecting-ip") || "";
+  const ua = request.headers.get("user-agent") || "";
+  const data = new TextEncoder().encode(`${await saltFor(db)}|${ip}|${ua}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+  return Array.from(digest.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The referring site's bare domain, or "" for direct, chat apps and our own pages.
+function refHost(raw, request) {
+  try {
+    const h = new URL(String(raw || "")).hostname.toLowerCase().replace(/^www\./, "");
+    const self = new URL(request.url).hostname.toLowerCase().replace(/^www\./, "");
+    if (!h || h === self || !/^[a-z0-9.-]{1,60}$/.test(h)) return "";
+    return h;
+  } catch {
+    return "";
+  }
+}
+
+async function recordHit(db, request, body) {
+  if (NOT_A_PERSON.test(request.headers.get("user-agent") || "")) return;
+  const day = now().slice(0, 10);
+  if (body.t === "view") {
+    const kind = VIEW_KINDS.has(body.k) ? body.k : "other";
+    const vid = await visitorId(db, request);
+    await db.batch([
+      db.prepare("INSERT OR IGNORE INTO visitor_days (day, vid, kind) VALUES (?, ?, ?)").bind(day, vid, kind),
+      db.prepare(
+        `INSERT INTO page_views (day, kind, ref, n) VALUES (?, ?, ?, 1)
+         ON CONFLICT(day, kind, ref) DO UPDATE SET n = n + 1`
+      ).bind(day, kind, refHost(body.r, request)),
+    ]);
+  } else if (body.t === "vitals") {
+    const stmts = [];
+    for (const [metric, { step, max }] of Object.entries(VITALS)) {
+      const v = Number(body[metric]);
+      if (!Number.isFinite(v) || v < 0) continue;
+      const b = Math.min(max, Math.round(v / step));
+      stmts.push(
+        db.prepare(
+          `INSERT INTO vitals (day, metric, b, n) VALUES (?, ?, ?, 1)
+           ON CONFLICT(day, metric, b) DO UPDATE SET n = n + 1`
+        ).bind(day, metric, b)
+      );
+    }
+    if (stmts.length) await db.batch(stmts);
+  }
+}
+
+async function countRequest(db, status) {
+  await db
+    .prepare(
+      `INSERT INTO api_daily (day, total, errors) VALUES (?, 1, ?)
+       ON CONFLICT(day) DO UPDATE SET total = total + 1, errors = errors + excluded.errors`
+    )
+    .bind(now().slice(0, 10), status >= 500 ? 1 : 0)
+    .run();
+}
+
 // Columns a guest may see. `note_to_host` is deliberately absent: it must never
 // leave the server on a public request, so it is excluded from the SELECT
 // rather than merely left unrendered by the client.
@@ -181,6 +282,7 @@ async function loadItems(db, eventId, audience = "host") {
    run and executed after the response via waitUntil, so it can never make a
    request slower. */
 const RETAIN_MS = 3 * 365.25 * 24 * 60 * 60 * 1000;
+const VISITOR_RETAIN_MS = 25 * 30.44 * 24 * 60 * 60 * 1000;
 const SWEEP_ODDS = 0.004;       // ~1 write in 250
 const SWEEP_BATCH = 10;
 
@@ -222,6 +324,12 @@ export async function sweepExpired(db, env) {
     await db.prepare("DELETE FROM events WHERE id = ?").bind(e.id).run();
   }
 
+  // Visitor fingerprints go after 25 months, as the privacy policy says.
+  const fpCutoff = new Date(Date.now() - VISITOR_RETAIN_MS).toISOString().slice(0, 10);
+  try {
+    await db.prepare("DELETE FROM visitor_days WHERE day < ?").bind(fpCutoff).run();
+  } catch {}
+
   // A host row whose events have all gone is unreachable: its key opens an
   // empty dashboard and nothing points at it.
   await db
@@ -239,11 +347,30 @@ export async function onRequest(context) {
   const segs = (params.path || []).filter(Boolean);
   const write = request.method !== "GET";
 
+  // The page beacon. Answered at once and recorded afterwards; it is not a
+  // write in the throttle's or the retention clock's sense.
+  if (segs[0] === "hit" && segs.length === 1 && request.method === "POST") {
+    if (env.DB) {
+      const work = (async () => {
+        let body = {};
+        try { body = JSON.parse(await request.text()); } catch {}
+        await recordHit(env.DB, request, body || {});
+      })().catch(() => {});
+      if (context.waitUntil) context.waitUntil(work); else await work;
+    }
+    return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
+  }
+
   // Resolved before the route, used after it: a successful delete would leave
   // nothing to resolve from.
   const touchId = write && env.DB ? await eventIdFor(env.DB, segs).catch(() => null) : null;
 
   const res = await handle(context);
+
+  if (env.DB) {
+    const counted = countRequest(env.DB, res.status).catch(() => {});
+    if (context.waitUntil) context.waitUntil(counted); else await counted;
+  }
 
   // Only a write that actually succeeded counts as activity, so a rejected or
   // throttled request can't extend anyone's retention clock.
@@ -321,6 +448,7 @@ async function handle(context) {
         .prepare("INSERT INTO hosts (id, host_key, email, created_at) VALUES (?, ?, ?, ?)")
         .bind(id, hostKey, clean(body.email, 200), now())
         .run();
+      await logActivity(db, "host_started", id, null);
       return json({ host_key: hostKey });
     }
 
@@ -371,6 +499,7 @@ async function handle(context) {
       if (!wrote(created))
         return fail(409, `You have ${MAX_ACTIVE_EVENTS} active events. Archive one to add another.`);
       const event = await db.prepare("SELECT * FROM events WHERE id = ?").bind(id).first();
+      await logActivity(db, "event_created", host.id, id, event.theme || "forest");
       return json({ event });
     }
 
@@ -424,6 +553,7 @@ async function handle(context) {
         await db.prepare("DELETE FROM claims WHERE item_id IN (SELECT id FROM items WHERE event_id = ?)").bind(owned.event.id).run();
         await db.prepare("DELETE FROM items WHERE event_id = ?").bind(owned.event.id).run();
         await db.prepare("DELETE FROM events WHERE id = ?").bind(owned.event.id).run();
+        await logActivity(db, "event_deleted", owned.host.id, owned.event.id);
         return json({ ok: true });
       }
     }
@@ -450,6 +580,7 @@ async function handle(context) {
         if (e.header_image && e.header_image !== path) {
           try { await env.IMG.delete(objectKeyFor(e.header_image)); } catch {}
         }
+        await logActivity(db, "photo_added", owned.host.id, e.id);
         return json({ event: { ...e, header_image: path } });
       }
 
@@ -498,6 +629,7 @@ async function handle(context) {
           .first();
         return fail(409, `A list holds ${MAX_ITEMS} items. ${added} added; room for ${Math.max(room.room, 0)} more.`);
       }
+      await logActivity(db, "items_added", owned.host.id, owned.event.id, added);
       return json({ items: await loadItems(db, owned.event.id) });
     }
 
@@ -598,6 +730,8 @@ async function handle(context) {
           ? `Only ${left} of these still ${left === 1 ? "needs" : "need"} bringing.`
           : "Someone just claimed the last one.");
       }
+      const ev = await db.prepare("SELECT host_id FROM events WHERE id = ?").bind(item.event_id).first();
+      await logActivity(db, "signup", ev && ev.host_id, item.event_id, want);
       return json({ items: await loadItems(db, item.event_id, "guest") });
     }
 
@@ -640,6 +774,8 @@ async function handle(context) {
 
       if (method === "DELETE") {
         await db.prepare("DELETE FROM claims WHERE id = ?").bind(claim.id).run();
+        const ev = await db.prepare("SELECT host_id FROM events WHERE id = ?").bind(item.event_id).first();
+        await logActivity(db, "signup_removed", ev && ev.host_id, item.event_id);
         return json({ items: await loadItems(db, item.event_id, "guest") });
       }
     }

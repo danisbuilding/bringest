@@ -1756,11 +1756,51 @@ function render() {
   // a bare / and /index.html.
   const landing = !(parts[0] === "e" && parts[1]) && !(parts[0] === "h" && parts[1]);
   document.body.classList.toggle("landing", landing);
+  countView(parts[0] === "e" && parts[1] ? "guest" : parts[0] === "h" && parts[1] ? "host" : landing ? "home" : "other");
   if (parts[0] === "e" && parts[1]) return renderGuest(parts[1]);
   if (parts[0] === "h" && parts[1] && parts[2]) return renderEditor(parts[1], parts[2]);
   if (parts[0] === "h" && parts[1]) return renderDashboard(parts[1]);
   return renderLanding();
 }
+
+// ---- first-party analytics ----------------------------------------------
+// Sends the kind of page only, never its address (a host page's address is the
+// host link), plus the referring site on arrival and page-speed timings when
+// the tab is hidden. No cookie and nothing stored on the device. See /privacy.
+function hit(data) {
+  try {
+    const body = JSON.stringify(data);
+    const queued = navigator.sendBeacon &&
+      navigator.sendBeacon(BASE + "/api/hit", new Blob([body], { type: "application/json" }));
+    if (!queued) fetch(BASE + "/api/hit", { method: "POST", body, keepalive: true }).catch(() => {});
+  } catch {}
+}
+let arrived = false;
+function countView(kind) {
+  hit({ t: "view", k: kind, r: arrived ? "" : document.referrer });
+  arrived = true;
+}
+(() => {
+  const v = {};
+  try {
+    new PerformanceObserver((list) => {
+      const last = list.getEntries().pop();
+      if (last) v.lcp = last.startTime;
+    }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) v.cls = (v.cls || 0) + e.value;
+    }).observe({ type: "layout-shift", buffered: true });
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (e.interactionId) v.inp = Math.max(v.inp || 0, e.duration);
+    }).observe({ type: "event", buffered: true, durationThreshold: 40 });
+  } catch {}
+  let sent = false;
+  addEventListener("visibilitychange", () => {
+    if (sent || document.visibilityState !== "hidden" || v.lcp == null) return;
+    sent = true;
+    hit({ t: "vitals", lcp: v.lcp, cls: v.cls || 0, inp: v.inp });
+  });
+})();
 
 // The support address is assembled only when Contact is clicked, so it never
 // appears in the page source or the DOM for an address harvester to find.

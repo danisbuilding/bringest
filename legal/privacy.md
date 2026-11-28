@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective November 24, 2026_
+_Effective November 28, 2026_
 
 Bringest is a sign-up list for potlucks and events. A host writes down what's
 needed, shares one link, and guests claim items and leave notes.
@@ -78,7 +78,10 @@ not listed anywhere and we don't index it.
   service. It's held in a counter and deleted automatically within the hour.
   Nothing links it to an event.
 - Standard server logs kept by Cloudflare, our hosting provider.
-- Cookie-free analytics about how pages are used. See "Analytics" below.
+- Cookie-free analytics about how pages are used, including an anonymous
+  visitor count. See "Analytics" below.
+- A record of what happened and when — an event was created, items were added,
+  someone signed up — without any of the words involved. See "Analytics" below.
 
 **What we never collect**
 
@@ -145,7 +148,7 @@ We don't sell your personal data or share it for targeted advertising.
 
 ## Analytics
 
-We use **Cloudflare Web Analytics** to understand how Bringest is used — how many
+We use **Cloudflare Web Analytics** and a counter of our own to understand how Bringest is used — how many
 pages are opened, which pages, roughly what country visitors are in, what kind of
 device and browser they use, and how quickly pages load. This tells us whether
 the service works, not who you are.
@@ -155,9 +158,33 @@ contents of a list — no names, no dishes, no notes. Cloudflare already hosts
 Bringest, so this adds nobody new to the list above. See
 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/).
 
-One thing worth knowing: analytics records the address of the page being viewed,
-and a host page's address contains the host link. That data stays in our own
-Cloudflare account, but it does mean a host link can appear in our analytics.
+One thing worth knowing: Cloudflare Web Analytics records the address of the
+page being viewed, and a host page's address contains the host link. That data
+stays in our own Cloudflare account, but it does mean a host link can appear in
+it.
+
+**Our own counter.** Bringest also counts its own use, so we know how many
+different people visit and how many of them go on to make an event. When a page
+opens, your browser tells our server three things: the kind of page (the home
+page, a host page, a guest page), the website you came from if you followed a
+link, and how quickly the page loaded. It never sends the page's address, so a
+host link can't reach this counter.
+
+To count each visitor once without a cookie, our server combines your IP address
+and your browser's user-agent string with a secret value and keeps only a short
+one-way fingerprint of the result. The IP address and user-agent themselves are
+never stored. The fingerprint can't be turned back into either, but it is the
+same each time you visit from the same network and browser, which is how a
+returning visitor isn't counted twice. Nothing is stored on your device.
+
+**What happened, and when.** We keep a log of actions — an event was created,
+items were added, a sign-up was made or removed — with the time and the internal
+identifiers of the event and host involved. It holds no titles, names, dishes,
+notes or links. It lets us count how Bringest is used even after events are
+deleted.
+
+Only DIB Works can see either of these, on a private page that requires
+sign-in.
 
 ## What your browser stores
 
@@ -210,6 +237,10 @@ the host page. It goes immediately.
 
 **Rate-limiting counters** holding IP addresses are deleted automatically within
 the hour.
+
+**Visitor fingerprints** are deleted after 25 months. Daily totals built from
+them, and the log of what happened, hold nothing about you and are kept for as
+long as Bringest runs.
 
 **Backups and logs.** Cloudflare keeps backups and logs under its own retention
 policies. Copies may remain for a limited period after something is deleted.

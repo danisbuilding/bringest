@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gossip · Bringest</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:'Fira Sans';font-weight:400;font-display:swap;src:url(/fonts/fira-sans-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Fira Sans';font-weight:500;font-display:swap;src:url(/fonts/fira-sans-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Fira Sans';font-weight:700;font-display:swap;src:url(/fonts/fira-sans-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Fira Sans';font-weight:800;font-display:swap;src:url(/fonts/fira-sans-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Fira Mono';font-weight:400;font-display:swap;src:url(/fonts/fira-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Fira Mono';font-weight:500;font-display:swap;src:url(/fonts/fira-mono-latin-500-normal.woff2) format('woff2')}
+:root{--ink:#012F19;--ground:#F4F9F6;--on-ink:#EDF6F0;--name:#446C53;--mint:#8FBFA0;--muted:#4F5A53;--faint:#59665D;--rule:#E9EFEB;--line:#D0DDD4;
+  --blue:#002B4A;--slate:#466687;--sky:#9FB6CE;--mist:#C9D6E3;--pine:#24553A;--danger:#a33a26;--mono:'Fira Mono',ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font-family:'Fira Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer;color:inherit}
+.mono{font-family:var(--mono)}
+header{background:var(--ink);color:var(--on-ink);padding:22px clamp(14px,4vw,48px) 0}
+.wrap{max-width:1200px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;align-items:baseline;gap:12px;font-size:26px}
+.brand b{font-weight:800;letter-spacing:-.035em}
+.brand span{font-family:var(--mono);color:var(--mint)}
+.range{display:flex;border:1.5px solid var(--name);border-radius:10px;overflow:hidden}
+.range button{border:0;background:transparent;padding:9px 13px;font-size:13px;min-height:40px}
+.range button[aria-pressed=true]{background:var(--on-ink);color:var(--ink);font-weight:700}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:18px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;border:0;background:transparent;padding:13px 18px;font-size:15px;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center}
+nav button[aria-selected=true]{background:var(--ground);color:var(--ink);font-weight:700}
+nav .badge{font-family:var(--mono);font-size:11px;background:var(--name);color:var(--on-ink);border-radius:6px;padding:2px 6px}
+nav button[aria-selected=true] .badge{background:var(--rule);color:var(--ink)}
+main{padding:clamp(18px,3vw,32px) clamp(14px,4vw,48px) 56px}
+main>.wrap{display:flex;flex-direction:column;gap:28px}
+section{display:flex;flex-direction:column;gap:12px}
+.label{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--name)}
+.label .mono{letter-spacing:0;text-transform:none;font-weight:400;color:var(--faint)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tiles.small{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tile{border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.tile .k{font-size:13px;font-weight:700}
+.tile .v{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tile .n{font-size:52px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.tile .chip{font-family:var(--mono);font-size:13px;font-weight:500;background:rgba(255,255,255,.16);border-radius:8px;padding:4px 8px}
+.tile .s{font-family:var(--mono);font-size:12px}
+.tiles.small .tile{padding:18px;border:2px solid}
+.tiles.small .n{font-size:34px;letter-spacing:-.035em}
+.tiles.small .chip{background:#fff;font-size:12px;padding:3px 7px}
+.dark-green{background:var(--ink);color:var(--on-ink)}
+.dark-blue{background:var(--blue);color:#EFF4FB}
+.dark-pine{background:var(--pine);color:var(--on-ink)}
+.dark-slate{background:var(--slate);color:#F5F8FC}
+.pale-blue{background:#EEF4FD;border-color:#D2DBE7!important;color:var(--blue)}
+.pale-green{background:#ECF6EF;border-color:var(--line)!important;color:var(--ink)}
+.pale-blue .s,.pale-green .s{color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.card h3{margin:0;font-size:16px;font-weight:700}
+.card.ink{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend i.line{height:3px;width:14px;vertical-align:3px}
+.funnel{display:grid;grid-template-columns:auto minmax(0,1fr) 40px 46px 54px;gap:13px 10px;align-items:center;font-size:14px}
+.funnel .h{font-family:var(--mono);font-size:11px;color:var(--faint);text-align:right}
+.funnel .num{font-family:var(--mono);text-align:right}
+.funnel .pc{font-family:var(--mono);font-size:13px;text-align:right}
+.funnel .pc.step{color:var(--faint)}
+.bar{height:14px;border-radius:4px;min-width:3px}
+.chart{position:relative;height:170px}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.axis{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--faint)}
+.rows{display:flex;flex-direction:column}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.row:last-child{border-bottom:0}
+.row .mono{white-space:nowrap}
+.card.ink .row{border-color:var(--name)}
+.card.ink .when{color:var(--mint);font-size:12px}
+.warn{color:var(--danger)}
+.vital{display:flex;flex-direction:column;gap:6px}
+.vital .t{display:flex;justify-content:space-between;font-size:14px}
+.split{display:flex;height:8px;gap:2px;border-radius:4px;overflow:hidden;background:var(--rule)}
+.track{height:6px;background:#D2DBE7;border-radius:3px}
+.track>div{height:100%;background:var(--blue);border-radius:3px}
+.empty{color:var(--faint);font-size:14px}
+.status{font-family:var(--mono);font-size:12px;color:var(--faint);text-align:right}
+@media (max-width:600px){
+  header{padding-top:18px}
+  .brand{font-size:22px;gap:10px}
+  .range button{padding:8px 10px}
+  nav{margin-right:calc(-1 * clamp(14px,4vw,48px))}
+  nav button{padding:13px 15px}
+  main>.wrap{gap:22px}
+  .tiles,.tiles.small{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile{padding:14px}
+  .tile .n{font-size:34px}
+  .tiles.small .tile{padding:14px}
+  .tiles.small .n{font-size:30px}
+  .tile .chip{font-size:12px;padding:3px 6px}
+  .tile .s{font-size:11px}
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .card{padding:16px}
+  .funnel{grid-template-columns:auto minmax(0,1fr) 30px 40px 46px;gap:12px 8px;font-size:13px}
+  .chart{height:130px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><b>Gossip</b><span>Bringest</span></div>
+      <div class="range" role="group" aria-label="Range">
+        <button data-range="24h">24h</button><button data-range="7d">7d</button><button data-range="30d">30d</button><button data-range="all">All</button>
+      </div>
+    </div>
+    <nav role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="overview">Overview</button>
+      <button role="tab" data-tab="reach">Reach</button>
+      <button role="tab" data-tab="hosts">Hosts <span class="badge" id="b-hosts">·</span></button>
+      <button role="tab" data-tab="guests">Guests <span class="badge" id="b-guests">·</span></button>
+      <button role="tab" data-tab="speed">Speed</button>
+      <button role="tab" data-tab="log">Log</button>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap" id="view"><p class="empty">Loading…</p></div></main>
+<script>
+"use strict";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const n = (v) => (v == null ? "—" : Number(v).toLocaleString("en-US"));
+const ratio = (a, b) => (b ? a / b : null);
+const pct = (v) => (v == null || !isFinite(v) ? "—" : v > 0 && v < 0.1 ? (v * 100).toFixed(1) + "%" : Math.round(v * 100) + "%");
+const dec = (v) => (v == null || !isFinite(v) ? "—" : (Math.round(v * 10) / 10).toFixed(1));
+const md = (day) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const stamp = (iso) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+let state = { range: "all", tab: "overview", data: null };
+try { state.range = localStorage.getItem("gossip_range") || "all"; } catch {}
+const fromHash = location.hash.slice(1);
+if (["overview", "reach", "hosts", "guests", "speed", "log"].includes(fromHash)) state.tab = fromHash;
+
+/* ---- pieces --------------------------------------------------------- */
+const tile = (cls, k, num, chip, sub) =>
+  `<div class="tile ${cls}"><span class="k">${k}</span><div class="v"><span class="n">${num}</span>${chip ? `<span class="chip">${chip}</span>` : ""}</div>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
+
+function daily(series, opts) {
+  // opts: bars (key, colour) on their own scale, line (key, colour) on its own scale.
+  const W = 600, H = 170, pad = 6;
+  const nDays = series.length || 1;
+  const slot = W / nDays;
+  const bmax = Math.max(1, ...series.map((d) => d[opts.bars.key]));
+  const lmax = Math.max(1, ...series.map((d) => d[opts.line.key]));
+  const bars = series.map((d, i) => {
+    const h = (d[opts.bars.key] / bmax) * (H - pad);
+    return `<rect x="${i * slot + slot * 0.18}" y="${H - h}" width="${slot * 0.64}" height="${h}" rx="3" fill="${opts.bars.colour}"></rect>`;
+  }).join("");
+  const pts = series.map((d, i) => `${i * slot + slot / 2},${H - (d[opts.line.key] / lmax) * (H - pad * 2) - 1}`).join(" ");
+  const first = series[0], last = series[series.length - 1];
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(opts.label)}">
+      <line x1="0" y1="${H}" x2="${W}" y2="${H}" stroke="#D0DDD4" vector-effect="non-scaling-stroke"></line>${bars}
+      <polyline points="${pts}" fill="none" stroke="${opts.line.colour}" stroke-width="3" stroke-linejoin="round" vector-effect="non-scaling-stroke"></polyline>
+    </svg></div>
+    <div class="axis"><span>${first ? md(first.day) : ""}</span><span>${last ? md(last.day) : ""}</span></div>`;
+}
+
+function dailyCard(title, series, opts) {
+  return `<div class="card"><div class="head"><h3>${title}</h3><div class="legend">
+      <span><i style="background:${opts.bars.colour}"></i>${opts.bars.name}</span>
+      <span><i class="line" style="background:${opts.line.colour}"></i>${opts.line.name}</span></div></div>
+    ${series.length ? daily(series, { ...opts, label: title }) : `<p class="empty">No days yet.</p>`}</div>`;
+}
+
+function funnelCard(f) {
+  const steps = [
+    ["Visitors", f.visitors, "var(--blue)"],
+    ["Clicked start", f.started, "var(--mint)"],
+    ["New hosts", f.newHosts, "var(--pine)"],
+    ["Added items", f.withItems, "var(--slate)"],
+    ["Got sign-up", f.activated, "var(--sky)"],
+  ];
+  const top = f.visitors || Math.max(1, ...steps.map((s) => s[1]));
+  const rows = steps.map(([name, v, colour], i) => {
+    const prev = i ? steps[i - 1][1] : null;
+    const w = Math.max(v ? 1.5 : 0, Math.min(100, (v / top) * 100));
+    return `<span>${name}</span><div class="bar" style="width:${w}%;background:${colour}"></div>
+      <span class="num">${n(v)}</span><span class="pc step">${i ? pct(ratio(v, prev)) : "—"}</span>
+      <span class="pc">${f.visitors ? pct(ratio(v, f.visitors)) : "—"}</span>`;
+  }).join("");
+  return `<div class="card"><h3>Funnel</h3><div class="funnel">
+      <span></span><span></span><span class="h">n</span><span class="h">step</span><span class="h">of all</span>${rows}</div></div>`;
+}
+
+const VITAL_FMT = { lcp: (v) => (v / 1000).toFixed(1) + "s", inp: (v) => Math.round(v) + "ms", cls: (v) => v.toFixed(2) };
+function speedCard(sp, label) {
+  const one = (m, name) => {
+    const v = sp.vitals[m];
+    if (!v) return `<div class="vital"><div class="t"><span>${name}</span><span class="mono">no data</span></div><div class="split"></div></div>`;
+    return `<div class="vital"><div class="t"><span>${name} ${VITAL_FMT[m](v.p75)}</span><span class="mono">${pct(v.good)} good</span></div>
+      <div class="split" role="img" aria-label="${pct(v.good)} good, ${pct(v.ok)} needs work, ${pct(v.poor)} poor">
+      <div style="flex:${v.good};background:var(--pine)"></div><div style="flex:${v.ok};background:var(--sky)"></div><div style="flex:${v.poor};background:var(--danger)"></div></div></div>`;
+  };
+  const api = sp.api;
+  return `<div class="card">${label}${one("lcp", "LCP")}${one("inp", "INP")}${one("cls", "CLS")}
+    <div class="row" style="border-top:1px solid var(--rule);border-bottom:0;padding-top:12px"><span>API errors</span>
+    <span class="mono${api.total && api.errors / api.total > 0.01 ? " warn" : ""}">${api.total ? pct(api.errors / api.total) + " · " + n(api.errors) : "—"}</span></div></div>`;
+}
+
+const LOG_NAMES = {
+  host_started: () => "Clicked start", event_created: (d) => `Event created${d && d !== "forest" ? " · " + d : ""}`,
+  event_deleted: () => "Event deleted", items_added: (d) => `Items added${d ? " · " + d : ""}`,
+  photo_added: () => "Photo added", signup: () => "Sign-up", signup_removed: () => "Sign-up removed",
+};
+const logRows = (log, limit) => log.slice(0, limit).map((r) =>
+  `<div class="row"><span>${esc((LOG_NAMES[r.kind] || (() => r.kind))(r.detail))}</span><span class="mono when">${stamp(r.at)}</span></div>`).join("")
+  || `<p class="empty">Nothing yet.</p>`;
+
+/* ---- tabs ----------------------------------------------------------- */
+function overview(d) {
+  const f = d.funnel, g = d.guests, h = d.hosts, r = d.reach;
+  const top = r.sources.find((s) => s.ref !== "direct") || r.sources[0];
+  return `
+  <section><span class="label">1 · Visitors → hosts → events</span><div class="tiles">
+    ${tile("dark-green", "Visitor → event", pct(ratio(f.events, f.visitors)), null, `${n(f.events)} events / ${n(f.visitors)} visitors`)}
+    ${tile("dark-blue", "Unique visitors", n(f.visitors), null, `${n(r.views)} views`)}
+    ${tile("dark-pine", "New hosts", n(f.newHosts), pct(ratio(f.newHosts, f.visitors)), `of visitors · ${n(f.started)} clicked start`)}
+    ${tile("dark-slate", "Event pages", n(f.events), f.newHosts ? dec(f.events / f.newHosts) + " / host" : null, `${n(f.withItems)} with items · ${pct(ratio(f.withItems, f.events))}`)}
+  </div></section>
+  <section class="grid2">${funnelCard(f)}
+    ${dailyCard("Daily", d.series, { bars: { key: "visitors", colour: "var(--mist)", name: "Visitors" }, line: { key: "events", colour: "var(--slate)", name: "Events" } })}</section>
+  <section><span class="label">2 · Guests</span>${guestTiles(g, f)}</section>
+  <section class="grid3">
+    ${speedCard(d.speed, `<span class="label">3 · Speed <span class="mono">p75</span></span>`)}
+    <div class="card" style="gap:4px"><span class="label" style="margin-bottom:8px">4 · Watch</span><div class="rows">
+      <div class="row"><span>Started, no event</span><span class="mono${ratio(h.startedNoEvent, f.started) > 0.5 ? " warn" : ""}">${pct(ratio(h.startedNoEvent, f.started))} · ${n(h.startedNoEvent)}</span></div>
+      <div class="row"><span>Events, no items</span><span class="mono${ratio(f.events - f.withItems, f.events) > 0.3 ? " warn" : ""}">${pct(ratio(f.events - f.withItems, f.events))} · ${n(f.events - f.withItems)}</span></div>
+      <div class="row"><span>Repeat hosts</span><span class="mono">${pct(ratio(h.repeat, h.withEvents))} · ${n(h.repeat)}</span></div>
+      <div class="row"><span>Events with a date</span><span class="mono">${pct(ratio(h.dated, f.events))} · ${n(h.dated)}</span></div>
+      <div class="row"><span>Top source</span><span class="mono">${top ? esc(top.ref) + " " + pct(top.share) : "—"}</span></div>
+    </div></div>
+    <div class="card ink" style="gap:4px"><span class="label" style="color:var(--mint);margin-bottom:8px">Log</span><div class="rows">${logRows(d.log, 5)}</div></div>
+  </section>`;
+}
+
+function guestTiles(g, f) {
+  return `<div class="tiles small">
+    ${tile("pale-blue", "Guest views", n(g.views), null, `${n(g.visitors)} unique`)}
+    ${tile("pale-green", "Sign-ups", n(g.signups), pct(ratio(g.signups, g.visitors)), "of unique guest views")}
+    ${tile("pale-blue", "Guests", n(g.guests), null, `${dec(ratio(g.signups, g.guests))} sign-ups each`)}
+    <div class="tile pale-green"><span class="k">Items filled</span><div class="v"><span class="n">${pct(ratio(g.got, g.need))}</span></div>
+      <div class="track" style="background:#C3D8CA"><div style="width:${Math.min(100, (ratio(g.got, g.need) || 0) * 100)}%;background:var(--ink)"></div></div><span class="s">${n(g.got)} / ${n(g.need)}</span></div>
+    ${tile("pale-blue", "Per active event", dec(ratio(g.signups, f.activated)), null, "sign-ups")}
+  </div>`;
+}
+
+function reach(d) {
+  const r = d.reach;
+  const kinds = { home: "Home", host: "Host pages", guest: "Guest pages", legal: "Policies", other: "Other" };
+  return `
+  <section><div class="tiles">
+    ${tile("dark-blue", "Unique visitors", n(r.visitors), null, "counted once per range")}
+    ${tile("dark-slate", "Page views", n(r.views), null, `${dec(ratio(r.views, r.visitors))} per visitor`)}
+    ${tile("dark-green", "Guest-page share", pct(ratio(d.guests.views, r.views)), null, "of all views")}
+  </div></section>
+  ${dailyCard("Daily", d.series, { bars: { key: "visitors", colour: "var(--mist)", name: "Visitors" }, line: { key: "started", colour: "var(--pine)", name: "Clicked start" } })}
+  <section class="grid2">
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Pages</h3><div class="rows">${r.byKind.map((k) =>
+      `<div class="row"><span>${kinds[k.kind] || esc(k.kind)}</span><span class="mono">${n(k.n)} · ${pct(ratio(k.n, r.views))}</span></div>`).join("") || `<p class="empty">No views yet.</p>`}</div></div>
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Sources</h3><div class="rows">${r.sources.map((s) =>
+      `<div class="row"><span>${s.ref === "direct" ? "Direct / chat apps" : esc(s.ref)}</span><span class="mono">${pct(s.share)}</span></div>`).join("") || `<p class="empty">No views yet.</p>`}</div></div>
+  </section>`;
+}
+
+function hosts(d) {
+  const f = d.funnel, h = d.hosts;
+  const tTotal = h.themes.reduce((a, t) => a + t.n, 0);
+  const THEME = { forest: "#012F19", teal: "#2A6D6C", ocean: "#002B4A", indigo: "#1E2648", plum: "#371F3E", oxblood: "#461A1B", chocolate: "#3E2108", charcoal: "#22292F", burnt: "#AA3704" };
+  return `
+  <section><div class="tiles">
+    ${tile("dark-green", "Clicked start", n(f.started), null, `${pct(ratio(f.started, f.visitors))} of visitors`)}
+    ${tile("dark-pine", "New hosts", n(f.newHosts), pct(ratio(f.newHosts, f.started)), "of clicked start")}
+    ${tile("dark-slate", "Event pages", n(f.events), null, `${n(f.withItems)} with items`)}
+    ${tile("dark-blue", "Repeat hosts", pct(ratio(h.repeat, h.withEvents)), null, `${n(h.repeat)} of ${n(h.withEvents)} hosts`)}
+  </div></section>
+  ${dailyCard("Daily", d.series, { bars: { key: "started", colour: "var(--mist)", name: "Clicked start" }, line: { key: "events", colour: "var(--slate)", name: "Events" } })}
+  <section class="grid2">
+    <div class="card"><h3>Themes</h3>${tTotal ? `<div class="split" style="height:18px">${h.themes.map((t) =>
+      `<div style="flex:${t.n};background:${THEME[t.theme] || "#888"}"></div>`).join("")}</div><div class="rows">${h.themes.map((t) =>
+      `<div class="row"><span>${esc(t.theme)}</span><span class="mono">${n(t.n)} · ${pct(t.n / tTotal)}</span></div>`).join("")}</div>` : `<p class="empty">No events yet.</p>`}</div>
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Setup</h3><div class="rows">
+      <div class="row"><span>Started, no event</span><span class="mono">${pct(ratio(h.startedNoEvent, f.started))} · ${n(h.startedNoEvent)}</span></div>
+      <div class="row"><span>Added items</span><span class="mono">${pct(ratio(f.withItems, f.events))} · ${n(f.withItems)}</span></div>
+      <div class="row"><span>Set a date</span><span class="mono">${pct(ratio(h.dated, f.events))} · ${n(h.dated)}</span></div>
+      <div class="row"><span>Added a photo</span><span class="mono">${pct(ratio(h.photos, f.events))} · ${n(h.photos)}</span></div>
+      <div class="row"><span>Got a sign-up</span><span class="mono">${pct(ratio(f.activated, f.events))} · ${n(f.activated)}</span></div>
+    </div></div>
+  </section>`;
+}
+
+function guests(d) {
+  const g = d.guests;
+  return `
+  <section>${guestTiles(g, d.funnel)}</section>
+  ${dailyCard("Daily", d.series, { bars: { key: "visitors", colour: "var(--mist)", name: "Visitors" }, line: { key: "signups", colour: "var(--pine)", name: "Sign-ups" } })}
+  <section class="grid2"><div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Changes</h3><div class="rows">
+    <div class="row"><span>Sign-ups removed</span><span class="mono">${n(g.removed)} · ${pct(ratio(g.removed, g.signups))}</span></div>
+    <div class="row"><span>Events with a sign-up</span><span class="mono">${n(d.funnel.activated)} · ${pct(ratio(d.funnel.activated, d.funnel.events))}</span></div>
+  </div></div></section>`;
+}
+
+function speed(d) {
+  const v = d.speed.vitals;
+  const samples = Math.max(...["lcp", "inp", "cls"].map((m) => (v[m] ? v[m].samples : 0)));
+  return `<section class="grid2">${speedCard(d.speed, `<h3>p75 <span class="mono" style="font-weight:400;font-size:12px;color:var(--faint)">${n(samples)} page loads</span></h3>`)}
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Targets</h3><div class="rows">
+      <div class="row"><span>LCP, good</span><span class="mono">≤ 2.5s</span></div>
+      <div class="row"><span>INP, good</span><span class="mono">≤ 200ms</span></div>
+      <div class="row"><span>CLS, good</span><span class="mono">≤ 0.10</span></div>
+      <div class="row"><span>API requests</span><span class="mono">${n(d.speed.api.total)}</span></div>
+    </div></div></section>`;
+}
+
+const log = (d) => `<section><div class="card ink" style="gap:4px"><div class="rows">${logRows(d.log, 60)}</div></div></section>`;
+
+const TABS = { overview, reach, hosts, guests, speed, log };
+
+/* ---- wiring --------------------------------------------------------- */
+function paint() {
+  document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === state.range)));
+  document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  const d = state.data;
+  if (!d) return;
+  $("#b-hosts").textContent = n(d.funnel.newHosts);
+  $("#b-guests").textContent = n(d.guests.signups);
+  $("#view").innerHTML = TABS[state.tab](d) + `<p class="status">updated ${stamp(d.generated)}</p>`;
+}
+
+async function load() {
+  try {
+    const res = await fetch("/stats?range=" + encodeURIComponent(state.range), { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status);
+    state.data = await res.json();
+    paint();
+  } catch (e) {
+    $("#view").innerHTML = `<p class="empty">Couldn't load figures (${esc(e.message)}). Refresh to try again.</p>`;
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const r = e.target.closest("[data-range]");
+  if (r) {
+    state.range = r.dataset.range;
+    try { localStorage.setItem("gossip_range", state.range); } catch {}
+    paint();
+    load();
+    return;
+  }
+  const t = e.target.closest("[data-tab]");
+  if (t) {
+    state.tab = t.dataset.tab;
+    history.replaceState(null, "", "#" + state.tab);
+    paint();
+  }
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") load(); });
+
+paint();
+load();
+</script>
+</body>
+</html>

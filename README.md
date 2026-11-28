@@ -36,8 +36,12 @@ public/_redirects          /h/* and /e/* -> index.html
 public/_headers            CSP and security headers
 functions/api/[[path]].js  the whole API, one onRequest handler
 functions/img/[[path]].js  serves header photos out of R2, outside /api
+functions/_middleware.js   hostname split: gossip.bringest.com gets the dashboard, behind Access
+lib/gossip.js              Access token check and the dashboard's figures
+public/gossip/index.html   Gossip, the operator dashboard (only reachable on its own hostname)
 schema.sql                 D1 and R2 shapes
-tests/api.test.mjs         47 integration tests
+tests/api.test.mjs         56 integration tests
+tests/gossip.test.mjs      14 tests for the beacon, activity log, figures and the gate
 ```
 
 No framework, no bundler, no dependencies.
@@ -45,7 +49,7 @@ No framework, no bundler, no dependencies.
 ## Tests
 
 ```
-node --test tests/api.test.mjs
+node --test tests/api.test.mjs tests/gossip.test.mjs
 ```
 
 Needs Node 22+ (`node:sqlite`). No network, no wrangler, no database — the suite

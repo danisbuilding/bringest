@@ -1,6 +1,6 @@
 # Cookie Statement
 
-_Effective November 24, 2026_
+_Effective November 28, 2026_
 
 Bringest doesn't set cookies. There's no sign-in, so there's no session to keep,
 and our analytics doesn't use them either. That means no cookie banner, because
@@ -40,6 +40,10 @@ device they use, and how fast pages load.
 
 It measures page views with a small script and the browser's own Performance API.
 It sets no cookie, stores nothing on your device, and gives you no identifier.
+
+We also run a small counter of our own, described in the
+[Privacy Policy](/privacy). It doesn't set a cookie or store anything on your
+device either: it counts visitors from a one-way fingerprint made on our server.
 Cloudflare already hosts Bringest, so this adds nobody new to the companies
 handling your data. Details:
 [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/).
