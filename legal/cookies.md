@@ -2,9 +2,9 @@
 
 _Effective November 28, 2026_
 
-Bringest doesn't set cookies. There's no sign-in, so there's no session to keep,
-and our analytics doesn't use them either. That means no cookie banner, because
-there's nothing to consent to.
+Bringest doesn't set cookies for the people who use it. There's no sign-in, so
+there's no session to keep, and our analytics doesn't use them either. That means
+no cookie banner, because there's nothing to consent to.
 
 Two things are kept in your browser's local storage, which isn't a cookie and
 isn't sent with network requests. Everything else about your data is in the
@@ -19,9 +19,10 @@ isn't sent with network requests. Everything else about your data is in the
 
 Both stay on your device. We can't read them and they're never sent to us.
 
-A third item, `bringest_uncounted`, exists only in a browser whose owner has
-asked not to be counted by our own visitor counter — in practice, the people
-who run Bringest testing it. It isn't set for anyone else.
+One cookie exists for the people who run Bringest, and nobody else:
+`bringest_uncounted`, set from our private dashboard in our own browsers so
+that our testing isn't counted as visits. It's never set for anyone using
+Bringest.
 
 Two things worth knowing:
 

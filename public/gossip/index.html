@@ -88,8 +88,13 @@ section{display:flex;flex-direction:column;gap:12px}
 .track{height:6px;background:#D2DBE7;border-radius:3px}
 .track>div{height:100%;background:var(--blue);border-radius:3px}
 .empty{color:var(--faint);font-size:14px}
-.status{font-family:var(--mono);font-size:12px;color:var(--faint);text-align:right;line-height:1.8}
-.status a{color:var(--name)}
+.status{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+.switch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:8px 0;font-size:14px;color:var(--muted);min-height:44px}
+.switch .knob{width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;transition:background .15s}
+.switch .knob::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch[aria-checked=true] .knob{background:var(--pine)}
+.switch[aria-checked=true] .knob::after{transform:translateX(16px)}
 @media (max-width:600px){
   header{padding-top:18px}
   .brand{font-size:22px;gap:10px}
@@ -339,6 +344,16 @@ const log = (d) => `<section><div class="card ink" style="gap:4px"><div class="r
 const TABS = { overview, reach, hosts, guests, speed, log };
 
 /* ---- wiring --------------------------------------------------------- */
+// One cookie on bringest.com, shared with the main site, which stops this
+// browser's visits being counted and keeps hosts it starts out of the figures.
+const UNCOUNTED = "bringest_uncounted";
+const uncounted = () => new RegExp(`(?:^|;\\s*)${UNCOUNTED}=1`).test(document.cookie);
+function setCounted(on) {
+  document.cookie = on
+    ? `${UNCOUNTED}=; Domain=bringest.com; Path=/; Max-Age=0; Secure; SameSite=Lax`
+    : `${UNCOUNTED}=1; Domain=bringest.com; Path=/; Max-Age=34560000; Secure; SameSite=Lax`;
+}
+
 function paint() {
   document.querySelectorAll("[data-range]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.range === state.range)));
   document.querySelectorAll("[data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
@@ -346,9 +361,11 @@ function paint() {
   if (!d) return;
   $("#b-hosts").textContent = n(d.funnel.newHosts);
   $("#b-guests").textContent = n(d.guests.signups);
-  $("#view").innerHTML = TABS[state.tab](d) + `<p class="status">updated ${stamp(d.generated)} ·
-    <a href="https://bringest.com/#gossip-off" target="_blank" rel="noopener">exclude this browser</a> ·
-    <a href="https://bringest.com/#gossip-on" target="_blank" rel="noopener">count it again</a></p>`;
+  const counted = !uncounted();
+  $("#view").innerHTML = TABS[state.tab](d) + `<div class="foot">
+    <button class="switch" role="switch" aria-checked="${counted}" id="include">
+      <span class="knob" aria-hidden="true"></span>Include this browser</button>
+    <span class="status">updated ${stamp(d.generated)}</span></div>`;
 }
 
 async function load() {
@@ -369,6 +386,11 @@ document.addEventListener("click", (e) => {
     try { localStorage.setItem("gossip_range", state.range); } catch {}
     paint();
     load();
+    return;
+  }
+  if (e.target.closest("#include")) {
+    setCounted(uncounted());
+    paint();
     return;
   }
   const t = e.target.closest("[data-tab]");

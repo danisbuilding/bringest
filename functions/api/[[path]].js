@@ -196,8 +196,11 @@ function refHost(raw, request) {
   }
 }
 
+// Set by the switch on gossip.bringest.com, only in the operator's browsers.
+const isUncounted = (request) => /(?:^|;\s*)bringest_uncounted=1/.test(request.headers.get("cookie") || "");
+
 async function recordHit(db, request, body) {
-  if (NOT_A_PERSON.test(request.headers.get("user-agent") || "")) return;
+  if (NOT_A_PERSON.test(request.headers.get("user-agent") || "") || isUncounted(request)) return;
   const day = now().slice(0, 10);
   if (body.t === "view") {
     const kind = VIEW_KINDS.has(body.k) ? body.k : "other";
@@ -450,7 +453,7 @@ async function handle(context) {
         .run();
       // A host started from a browser the operator opted out of counting is
       // their own test, so it is kept out of the dashboard from the start.
-      if (body.uncounted === true) {
+      if (body.uncounted === true || isUncounted(request)) {
         try {
           await db.prepare("INSERT OR IGNORE INTO excluded_hosts (host_id, note) VALUES (?, 'uncounted browser')").bind(id).run();
         } catch {}

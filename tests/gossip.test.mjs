@@ -285,3 +285,14 @@ test("the log follows the chosen range", async () => {
   assert.equal((await gossipStats(call.db, "7d")).log.length, 1);
   assert.equal((await gossipStats(call.db, "all")).log.length, 2);
 });
+
+test("a browser carrying the opt-out cookie is not counted, and its hosts are excluded", async () => {
+  const call = client();
+  const jar = { cookie: "other=1; bringest_uncounted=1" };
+  await call("POST", "hit", { t: "view", k: "home" }, jar);
+  await call("POST", "hit", { t: "vitals", lcp: 900 }, jar);
+  await call("POST", "hosts", {}, jar);
+  assert.equal(await count(call.db, "SELECT COUNT(*) AS n FROM visitor_days"), 0);
+  assert.equal(await count(call.db, "SELECT COUNT(*) AS n FROM vitals"), 0);
+  assert.equal((await gossipStats(call.db, "all")).funnel.started, 0);
+});
