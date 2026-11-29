@@ -351,11 +351,11 @@ export async function onRequest(context) {
   // write in the throttle's or the retention clock's sense.
   if (segs[0] === "hit" && segs.length === 1 && request.method === "POST") {
     if (env.DB) {
-      const work = (async () => {
-        let body = {};
-        try { body = JSON.parse(await request.text()); } catch {}
-        await recordHit(env.DB, request, body || {});
-      })().catch(() => {});
+      // The body has to be read before the response goes out: once it has,
+      // the runtime discards the request stream and a later read gets nothing.
+      let body = {};
+      try { body = JSON.parse(await request.text()) || {}; } catch {}
+      const work = recordHit(env.DB, request, body).catch((err) => console.error("hit", err));
       if (context.waitUntil) context.waitUntil(work); else await work;
     }
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });

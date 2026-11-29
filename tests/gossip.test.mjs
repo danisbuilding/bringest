@@ -241,3 +241,17 @@ test("the sweep deletes visitor fingerprints older than 25 months and keeps rece
   assert.equal(rows.length, 1);
   assert.notEqual(rows[0].vid, "old");
 });
+
+test("the beacon is recorded when the runtime finishes work after responding", async () => {
+  const DB = fakeD1();
+  const pending = [];
+  const req = new Request("https://bringest.com/api/hit", {
+    method: "POST",
+    headers: { "cf-connecting-ip": "7.7.7.7", "user-agent": "Mozilla/5.0 Chrome/131" },
+    body: JSON.stringify({ t: "view", k: "home" }),
+  });
+  const res = await onRequest({ request: req, env: { DB }, params: { path: ["hit"] }, waitUntil: (p) => pending.push(p) });
+  assert.equal(res.status, 204);
+  await Promise.all(pending);
+  assert.equal(await count(DB, "SELECT COUNT(*) AS n FROM visitor_days"), 1);
+});
