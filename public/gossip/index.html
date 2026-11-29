@@ -195,7 +195,7 @@ function funnelCard(f, c) {
   const rows = steps.map(([name, v, colour], i) => {
     const prev = i ? steps[i - 1][1] : null;
     const w = Math.max(v ? 1.5 : 0, Math.min(100, (v / top) * 100));
-    return `<span>${name}</span><div class="bar" style="width:${w}%;background:${colour}"></div>
+    return `<span>${name}</span><div class="bar" style="width:${w}%;background:${colour}${v ? "" : ";min-width:0"}"></div>
       <span class="num">${n(v)}</span><span class="pc step">${i ? pct(ratio(v, prev)) : "—"}</span>
       <span class="pc">${c && c.visitors ? pct(ratio(convOf(c, i), c.visitors)) : "—"}</span>`;
   }).join("");
