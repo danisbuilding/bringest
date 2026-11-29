@@ -177,7 +177,7 @@ function dailyCard(title, series, opts) {
     ${series.length ? daily(series, { ...opts, label: title }) : `<p class="empty">No days yet.</p>`}</div>`;
 }
 
-function funnelCard(f) {
+function funnelCard(f, c) {
   const steps = [
     ["Visitors", f.visitors, "var(--blue)"],
     ["Clicked start", f.started, "var(--mint)"],
@@ -185,18 +185,24 @@ function funnelCard(f) {
     ["Added items", f.withItems, "var(--slate)"],
     ["Got sign-up", f.activated, "var(--sky)"],
   ];
-  const top = f.visitors || Math.max(1, ...steps.map((s) => s[1]));
+  const top = Math.max(1, ...steps.map((s) => s[1]));
   const rows = steps.map(([name, v, colour], i) => {
     const prev = i ? steps[i - 1][1] : null;
     const w = Math.max(v ? 1.5 : 0, Math.min(100, (v / top) * 100));
     return `<span>${name}</span><div class="bar" style="width:${w}%;background:${colour}"></div>
       <span class="num">${n(v)}</span><span class="pc step">${i ? pct(ratio(v, prev)) : "—"}</span>
-      <span class="pc">${f.visitors ? pct(ratio(v, f.visitors)) : "—"}</span>`;
+      <span class="pc">${c && c.visitors ? pct(ratio(convOf(c, i), c.visitors)) : "—"}</span>`;
   }).join("");
-  return `<div class="card"><h3>Funnel</h3><div class="funnel">
+  return `<div class="card"><div class="head"><h3>Funnel</h3>${sinceNote(c)}</div><div class="funnel">
       <span></span><span></span><span class="h">n</span><span class="h">step</span><span class="h">of all</span>${rows}</div></div>`;
 }
 
+const CONV_KEYS = ["visitors", "started", "newHosts", "withItems", "activated"];
+const convOf = (c, i) => c[CONV_KEYS[i]];
+// When visitors were counted for less than the chosen range, every share of
+// visitors says which window it covers.
+const sinceNote = (c) => (c && c.since ? `<span class="mono" style="font-size:11px;color:var(--faint)">% of all since ${md(c.since)}</span>` : "");
+const ofVisitors = (c, key) => (c && c.visitors ? ratio(c[key], c.visitors) : null);
 const VITAL_FMT = { lcp: (v) => (v / 1000).toFixed(1) + "s", inp: (v) => Math.round(v) + "ms", cls: (v) => v.toFixed(2) };
 function speedCard(sp, label) {
   const one = (m, name) => {
@@ -223,16 +229,17 @@ const logRows = (log, limit) => log.slice(0, limit).map((r) =>
 
 /* ---- tabs ----------------------------------------------------------- */
 function overview(d) {
-  const f = d.funnel, g = d.guests, h = d.hosts, r = d.reach;
+  const f = d.funnel, g = d.guests, h = d.hosts, r = d.reach, c = d.conv;
+  const since = c && c.since ? ` since ${md(c.since)}` : "";
   const top = r.sources.find((s) => s.ref !== "direct") || r.sources[0];
   return `
   <section><span class="label">1 · Visitors → hosts → events</span><div class="tiles">
-    ${tile("dark-green", "Visitor → event", pct(ratio(f.events, f.visitors)), null, `${n(f.events)} events / ${n(f.visitors)} visitors`)}
+    ${tile("dark-green", "Visitor → event", pct(ofVisitors(c, "events")), null, c ? `${n(c.events)} events / ${n(c.visitors)} visitors${since}` : "visitors not counted yet")}
     ${tile("dark-blue", "Unique visitors", n(f.visitors), null, `${n(r.views)} views`)}
-    ${tile("dark-pine", "New hosts", n(f.newHosts), pct(ratio(f.newHosts, f.visitors)), `of visitors · ${n(f.started)} clicked start`)}
+    ${tile("dark-pine", "New hosts", n(f.newHosts), pct(ofVisitors(c, "newHosts")), `of visitors${since} · ${n(f.started)} clicked start`)}
     ${tile("dark-slate", "Event pages", n(f.events), f.newHosts ? dec(f.events / f.newHosts) + " / host" : null, `${n(f.withItems)} with items · ${pct(ratio(f.withItems, f.events))}`)}
   </div></section>
-  <section class="grid2">${funnelCard(f)}
+  <section class="grid2">${funnelCard(f, c)}
     ${dailyCard("Daily", d.series, { bars: { key: "visitors", colour: "var(--mist)", name: "Visitors" }, line: { key: "events", colour: "var(--slate)", name: "Events" } })}</section>
   <section><span class="label">2 · Guests</span>${guestTiles(g, f)}</section>
   <section class="grid3">
@@ -283,7 +290,7 @@ function hosts(d) {
   const THEME = { forest: "#012F19", teal: "#2A6D6C", ocean: "#002B4A", indigo: "#1E2648", plum: "#371F3E", oxblood: "#461A1B", chocolate: "#3E2108", charcoal: "#22292F", burnt: "#AA3704" };
   return `
   <section><div class="tiles">
-    ${tile("dark-green", "Clicked start", n(f.started), null, `${pct(ratio(f.started, f.visitors))} of visitors`)}
+    ${tile("dark-green", "Clicked start", n(f.started), null, `${pct(ofVisitors(d.conv, "started"))} of visitors${d.conv && d.conv.since ? " since " + md(d.conv.since) : ""}`)}
     ${tile("dark-pine", "New hosts", n(f.newHosts), pct(ratio(f.newHosts, f.started)), "of clicked start")}
     ${tile("dark-slate", "Event pages", n(f.events), null, `${n(f.withItems)} with items`)}
     ${tile("dark-blue", "Repeat hosts", pct(ratio(h.repeat, h.withEvents)), null, `${n(h.repeat)} of ${n(h.withEvents)} hosts`)}

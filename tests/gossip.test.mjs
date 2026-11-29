@@ -255,3 +255,16 @@ test("the beacon is recorded when the runtime finishes work after responding", a
   await Promise.all(pending);
   assert.equal(await count(DB, "SELECT COUNT(*) AS n FROM visitor_days"), 1);
 });
+
+test("shares of visitors only count hosts and events from when visitors were first counted", async () => {
+  const call = client();
+  const { body: h } = await call("POST", "hosts", {});
+  await call("POST", `hosts/${h.host_key}/events`, { title: "Before the counter" });
+  await call.db.prepare("UPDATE activity_log SET at = '2026-01-01T00:00:00.000Z'").run();
+  await call("POST", "hit", { t: "view", k: "home" });
+  const s = await gossipStats(call.db, "all");
+  assert.equal(s.funnel.events, 1, "the range still shows every event");
+  assert.equal(s.conv.events, 0, "but none of them are divided by visitors");
+  assert.equal(s.conv.visitors, 1);
+  assert.ok(s.conv.since, "and the window is labelled");
+});
