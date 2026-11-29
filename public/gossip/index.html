@@ -154,7 +154,7 @@ if (["overview", "reach", "hosts", "guests", "speed", "log"].includes(fromHash))
 
 /* ---- pieces --------------------------------------------------------- */
 const tile = (cls, k, num, chip, sub) =>
-  `<div class="tile ${cls}"><span class="k">${k}</span><div class="v"><span class="n">${num}</span>${chip ? `<span class="chip">${chip}</span>` : ""}</div>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
+  `<div class="tile ${cls}"><span class="k">${k}</span><div class="v"><span class="n">${num}</span>${chip && chip !== "—" ? `<span class="chip">${chip}</span>` : ""}</div>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
 
 function daily(series, opts) {
   // opts: bars (key, colour) on their own scale, line (key, colour) on its own scale.
@@ -365,7 +365,7 @@ function paint() {
   $("#view").innerHTML = TABS[state.tab](d) + `<div class="foot">
     <button class="switch" role="switch" aria-checked="${counted}" id="include">
       <span class="knob" aria-hidden="true"></span>Include this browser</button>
-    <span class="status">updated ${stamp(d.generated)}</span></div>`;
+    <span class="status">counting since ${stamp(d.countingFrom)} · updated ${stamp(d.generated)}</span></div>`;
 }
 
 async function load() {

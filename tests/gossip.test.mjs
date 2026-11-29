@@ -7,7 +7,9 @@ import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import { onRequest } from "../functions/api/[[path]].js";
 import { onRequest as middleware } from "../functions/_middleware.js";
-import { gossipStats, verifyAccess, ALLOWED_EMAILS } from "../lib/gossip.js";
+import { gossipStats as statsFrom, verifyAccess, ALLOWED_EMAILS } from "../lib/gossip.js";
+// The tests build their own history, so they count from the beginning of time.
+const gossipStats = (db, range) => statsFrom(db, range, { countingFrom: "0000" });
 
 const SCHEMA = readFileSync(new URL("../schema.sql", import.meta.url), "utf8");
 
@@ -295,4 +297,15 @@ test("a browser carrying the opt-out cookie is not counted, and its hosts are ex
   assert.equal(await count(call.db, "SELECT COUNT(*) AS n FROM visitor_days"), 0);
   assert.equal(await count(call.db, "SELECT COUNT(*) AS n FROM vitals"), 0);
   assert.equal((await gossipStats(call.db, "all")).funnel.started, 0);
+});
+
+test("nothing before the counting date reaches the dashboard, but it stays in the database", async () => {
+  const call = client();
+  await call("POST", "hosts", {});
+  await call.db.prepare("UPDATE activity_log SET at = '2026-01-01T00:00:00.000Z'").run();
+  await call("POST", "hosts", {});
+  const s = await statsFrom(call.db, "all", { countingFrom: "2026-06-01T00:00:00.000Z" });
+  assert.equal(s.funnel.started, 1);
+  assert.equal(s.log.length, 1);
+  assert.equal(await count(call.db, "SELECT COUNT(*) AS n FROM activity_log"), 2);
 });
