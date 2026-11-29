@@ -641,7 +641,7 @@ function renderLanding() {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      const { host_key } = await api("hosts", { method: "POST", body: {} });
+      const { host_key } = await api("hosts", { method: "POST", body: uncounted ? { uncounted: true } : {} });
       localStorage.setItem("bringest_host_key", host_key);
       go("/h/" + host_key);
     } catch (err) {
@@ -1767,7 +1767,27 @@ function render() {
 // Sends the kind of page only, never its address (a host page's address is the
 // host link), plus the referring site on arrival and page-speed timings when
 // the tab is hidden. No cookie and nothing stored on the device. See /privacy.
+// The operator's own browsers can opt out: bringest.com/#gossip-off stops this
+// browser being counted, and hosts it starts are left out of the dashboard;
+// #gossip-on undoes it. A flag in local storage, read only here.
+const UNCOUNTED_KEY = "bringest_uncounted";
+let uncounted = false;
+function readUncounted() {
+  try {
+    const flip = location.hash === "#gossip-off" ? true : location.hash === "#gossip-on" ? false : null;
+    if (flip !== null) {
+      if (flip) localStorage.setItem(UNCOUNTED_KEY, "1"); else localStorage.removeItem(UNCOUNTED_KEY);
+      history.replaceState(null, "", location.pathname + location.search);
+      setTimeout(() => toast(flip ? "This browser is no longer counted in Gossip." : "This browser is counted in Gossip again."), 300);
+    }
+    uncounted = localStorage.getItem(UNCOUNTED_KEY) === "1";
+  } catch {}
+}
+readUncounted();
+addEventListener("hashchange", readUncounted);
+
 function hit(data) {
+  if (uncounted) return;
   try {
     const body = JSON.stringify(data);
     const queued = navigator.sendBeacon &&

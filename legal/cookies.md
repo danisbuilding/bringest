@@ -19,6 +19,10 @@ isn't sent with network requests. Everything else about your data is in the
 
 Both stay on your device. We can't read them and they're never sent to us.
 
+A third item, `bringest_uncounted`, exists only in a browser whose owner has
+asked not to be counted by our own visitor counter — in practice, the people
+who run Bringest testing it. It isn't set for anyone else.
+
 Two things worth knowing:
 
 - **Your host link is the secret that controls your events.** Keeping it here

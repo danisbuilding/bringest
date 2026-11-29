@@ -448,6 +448,13 @@ async function handle(context) {
         .prepare("INSERT INTO hosts (id, host_key, email, created_at) VALUES (?, ?, ?, ?)")
         .bind(id, hostKey, clean(body.email, 200), now())
         .run();
+      // A host started from a browser the operator opted out of counting is
+      // their own test, so it is kept out of the dashboard from the start.
+      if (body.uncounted === true) {
+        try {
+          await db.prepare("INSERT OR IGNORE INTO excluded_hosts (host_id, note) VALUES (?, 'uncounted browser')").bind(id).run();
+        } catch {}
+      }
       await logActivity(db, "host_started", id, null);
       return json({ host_key: hostKey });
     }

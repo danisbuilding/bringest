@@ -268,3 +268,20 @@ test("shares of visitors only count hosts and events from when visitors were fir
   assert.equal(s.conv.visitors, 1);
   assert.ok(s.conv.since, "and the window is labelled");
 });
+
+test("a host started from an uncounted browser is excluded from the start", async () => {
+  const call = client();
+  await call("POST", "hosts", { uncounted: true });
+  await call("POST", "hosts", {});
+  const s = await gossipStats(call.db, "all");
+  assert.equal(s.funnel.started, 1);
+});
+
+test("the log follows the chosen range", async () => {
+  const call = client();
+  await call("POST", "hosts", {});
+  await call("POST", "hosts", {});
+  await call.db.prepare("UPDATE activity_log SET at = '2026-01-01T00:00:00.000Z' WHERE id = 1").run();
+  assert.equal((await gossipStats(call.db, "7d")).log.length, 1);
+  assert.equal((await gossipStats(call.db, "all")).log.length, 2);
+});

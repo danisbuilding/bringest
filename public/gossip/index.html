@@ -88,7 +88,8 @@ section{display:flex;flex-direction:column;gap:12px}
 .track{height:6px;background:#D2DBE7;border-radius:3px}
 .track>div{height:100%;background:var(--blue);border-radius:3px}
 .empty{color:var(--faint);font-size:14px}
-.status{font-family:var(--mono);font-size:12px;color:var(--faint);text-align:right}
+.status{font-family:var(--mono);font-size:12px;color:var(--faint);text-align:right;line-height:1.8}
+.status a{color:var(--name)}
 @media (max-width:600px){
   header{padding-top:18px}
   .brand{font-size:22px;gap:10px}
@@ -333,7 +334,7 @@ function speed(d) {
     </div></div></section>`;
 }
 
-const log = (d) => `<section><div class="card ink" style="gap:4px"><div class="rows">${logRows(d.log, 60)}</div></div></section>`;
+const log = (d) => `<section><div class="card ink" style="gap:4px"><div class="rows">${logRows(d.log, 100)}</div></div></section>`;
 
 const TABS = { overview, reach, hosts, guests, speed, log };
 
@@ -345,7 +346,9 @@ function paint() {
   if (!d) return;
   $("#b-hosts").textContent = n(d.funnel.newHosts);
   $("#b-guests").textContent = n(d.guests.signups);
-  $("#view").innerHTML = TABS[state.tab](d) + `<p class="status">updated ${stamp(d.generated)}</p>`;
+  $("#view").innerHTML = TABS[state.tab](d) + `<p class="status">updated ${stamp(d.generated)} ·
+    <a href="https://bringest.com/#gossip-off" target="_blank" rel="noopener">exclude this browser</a> ·
+    <a href="https://bringest.com/#gossip-on" target="_blank" rel="noopener">count it again</a></p>`;
 }
 
 async function load() {
