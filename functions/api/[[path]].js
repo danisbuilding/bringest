@@ -199,6 +199,16 @@ function refHost(raw, request) {
 // Set by the switch on gossip.bringest.com, only in the operator's browsers.
 const isUncounted = (request) => /(?:^|;\s*)bringest_uncounted=1/.test(request.headers.get("cookie") || "");
 
+// Where Cloudflare places the visitor, from its own IP lookup at the edge:
+// a country code, a region and a city name. The IP itself is never kept.
+function placeOf(request) {
+  const cf = request.cf || {};
+  const tidy = (v, n) => (typeof v === "string" && v.trim() ? v.trim().slice(0, n) : null);
+  const country = tidy(cf.country, 2);
+  return [country && /^[A-Z]{2}$/.test(country) && country !== "XX" && country !== "T1" ? country : null,
+    tidy(cf.region, 60), tidy(cf.city, 60)];
+}
+
 async function recordHit(db, request, body) {
   if (NOT_A_PERSON.test(request.headers.get("user-agent") || "") || isUncounted(request)) return;
   const day = now().slice(0, 10);
@@ -206,7 +216,9 @@ async function recordHit(db, request, body) {
     const kind = VIEW_KINDS.has(body.k) ? body.k : "other";
     const vid = await visitorId(db, request);
     await db.batch([
-      db.prepare("INSERT OR IGNORE INTO visitor_days (day, vid, kind) VALUES (?, ?, ?)").bind(day, vid, kind),
+      db
+        .prepare("INSERT OR IGNORE INTO visitor_days (day, vid, kind, country, region, city) VALUES (?, ?, ?, ?, ?, ?)")
+        .bind(day, vid, kind, ...placeOf(request)),
       db.prepare(
         `INSERT INTO page_views (day, kind, ref, n) VALUES (?, ?, ?, 1)
          ON CONFLICT(day, kind, ref) DO UPDATE SET n = n + 1`

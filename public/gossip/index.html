@@ -88,6 +88,7 @@ section{display:flex;flex-direction:column;gap:12px}
 .track{height:6px;background:#D2DBE7;border-radius:3px}
 .track>div{height:100%;background:var(--blue);border-radius:3px}
 .empty{color:var(--faint);font-size:14px}
+.dim{color:var(--faint)}
 .status{font-family:var(--mono);font-size:12px;color:var(--faint)}
 .foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
 .switch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:8px 0;font-size:14px;color:var(--muted);min-height:44px}
@@ -238,6 +239,7 @@ function overview(d) {
   const f = d.funnel, g = d.guests, h = d.hosts, r = d.reach, c = d.conv;
   const since = c && c.since ? ` since ${md(c.since)}` : "";
   const top = r.sources.find((s) => s.ref !== "direct") || r.sources[0];
+  const topPlace = (r.countries || []).find((c) => c.country);
   return `
   <section><span class="label">1 · Visitors → hosts → events</span><div class="tiles">
     ${tile("dark-green", "Visitor → event", pct(ofVisitors(c, "events")), null, c ? `${n(c.events)} events / ${n(c.visitors)} visitors${since}` : "visitors not counted yet")}
@@ -255,6 +257,7 @@ function overview(d) {
       <div class="row"><span>Events, no items</span><span class="mono${ratio(f.events - f.withItems, f.events) > 0.3 ? " warn" : ""}">${pct(ratio(f.events - f.withItems, f.events))} · ${n(f.events - f.withItems)}</span></div>
       <div class="row"><span>Repeat hosts</span><span class="mono">${pct(ratio(h.repeat, h.withEvents))} · ${n(h.repeat)}</span></div>
       <div class="row"><span>Events with a date</span><span class="mono">${pct(ratio(h.dated, f.events))} · ${n(h.dated)}</span></div>
+      <div class="row"><span>Top country</span><span class="mono">${topPlace ? esc(countryName(topPlace.country)) + " " + pct(topPlace.share) : "—"}</span></div>
       <div class="row"><span>Top source</span><span class="mono">${top ? esc(top.ref) + " " + pct(top.share) : "—"}</span></div>
     </div></div>
     <div class="card ink" style="gap:4px"><span class="label" style="color:var(--mint);margin-bottom:8px">Log</span><div class="rows">${logRows(d.log, 5)}</div></div>
@@ -287,7 +290,19 @@ function reach(d) {
       `<div class="row"><span>${kinds[k.kind] || esc(k.kind)}</span><span class="mono">${n(k.n)} · ${pct(ratio(k.n, r.views))}</span></div>`).join("") || `<p class="empty">No views yet.</p>`}</div></div>
     <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Sources</h3><div class="rows">${r.sources.map((s) =>
       `<div class="row"><span>${s.ref === "direct" ? "Direct / chat apps" : esc(s.ref)}</span><span class="mono">${pct(s.share)}</span></div>`).join("") || `<p class="empty">No views yet.</p>`}</div></div>
+  </section>
+  <section class="grid2">
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Countries</h3><div class="rows">${(r.countries || []).map((c) =>
+      `<div class="row"><span>${esc(countryName(c.country))}</span><span class="mono">${n(c.n)} · ${pct(c.share)}</span></div>`).join("") || `<p class="empty">No visitors yet.</p>`}</div></div>
+    <div class="card" style="gap:4px"><h3 style="margin-bottom:8px">Cities</h3><div class="rows">${(r.cities || []).map((c) =>
+      `<div class="row"><span>${esc(c.city)}<span class="dim">${c.country ? " · " + esc(c.country) : ""}</span></span><span class="mono">${n(c.n)} · ${pct(c.share)}</span></div>`).join("") || `<p class="empty">No cities yet.</p>`}</div></div>
   </section>`;
+}
+
+const REGION_NAMES = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+function countryName(code) {
+  if (!code) return "Unknown";
+  try { return (REGION_NAMES && REGION_NAMES.of(code)) || code; } catch { return code; }
 }
 
 function hosts(d) {

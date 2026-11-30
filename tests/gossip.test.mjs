@@ -33,12 +33,13 @@ function client() {
   const DB = fakeD1();
   const env = { DB };
   const ip = `10.9.0.${++ipN}`;
-  const call = async (method, path, body, headers = {}) => {
+  const call = async (method, path, body, headers = {}, cf) => {
     const req = new Request("https://bringest.com/api/" + path, {
       method,
       headers: { "cf-connecting-ip": ip, "user-agent": "Mozilla/5.0 Test", "content-type": "application/json", ...headers },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (cf) Object.defineProperty(req, "cf", { value: cf });
     const segs = path.split("?")[0].split("/").filter(Boolean);
     const res = await onRequest({ request: req, env, params: { path: segs } });
     const text = await res.text();
@@ -81,6 +82,22 @@ test("nothing identifying is stored: no IP, no path, no user agent", async () =>
   assert.ok(!rows.includes("10.9.0."), "IP must not be stored");
   assert.ok(!rows.includes("secretkey123"), "a same-site referrer must not keep its path");
   assert.ok(!rows.includes("Mozilla"), "user agent must not be stored");
+});
+
+test("each visitor is placed once by country and city, never finer", async () => {
+  const call = client();
+  const cdmx = { country: "MX", region: "Ciudad de México", city: "Mexico City", postalCode: "03100", latitude: "19.4" };
+  await call("POST", "hit", { t: "view", k: "home" }, {}, cdmx);
+  await call("POST", "hit", { t: "view", k: "guest" }, {}, cdmx);
+  const other = client();
+  other.db = call.db;
+  await call("POST", "hit", { t: "view", k: "home" }, { "user-agent": "Mozilla/5.0 Other" }, { country: "US", region: "California", city: "Oakland" });
+  await call("POST", "hit", { t: "view", k: "home" }, { "user-agent": "Mozilla/5.0 Third" }, { country: "XX" });
+  const s = await gossipStats(call.db, "all");
+  assert.deepEqual(s.reach.countries.map((c) => [c.country, c.n]), [[null, 1], ["MX", 1], ["US", 1]]);
+  assert.deepEqual(s.reach.cities.map((c) => [c.city, c.country, c.n]), [["Mexico City", "MX", 1], ["Oakland", "US", 1]]);
+  const rows = JSON.stringify((await call.db.prepare("SELECT * FROM visitor_days").all()).results);
+  assert.ok(!rows.includes("03100") && !rows.includes("19.4"), "no postcode or coordinates");
 });
 
 test("bots and headless browsers are not counted", async () => {

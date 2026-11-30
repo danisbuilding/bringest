@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Effective November 28, 2026_
+_Effective November 30, 2026_
 
 Bringest is a sign-up list for potlucks and events. A host writes down what's
 needed, shares one link, and guests claim items and leave notes.
@@ -177,6 +177,11 @@ never stored. The fingerprint can't be turned back into either, but it is the
 same each time you visit from the same network and browser, which is how a
 returning visitor isn't counted twice. Nothing is stored on your device.
 
+Alongside the fingerprint we keep the country, region and city that Cloudflare
+estimates from your IP address when the page loads. We never keep anything finer
+than a city: no street, postcode or coordinates. The estimate comes from your
+network, so it can be wrong, especially on a VPN or a mobile connection.
+
 **What happened, and when.** We keep a log of actions — an event was created,
 items were added, a sign-up was made or removed — with the time and the internal
 identifiers of the event and host involved. It holds no titles, names, dishes,
@@ -238,7 +243,7 @@ the host page. It goes immediately.
 **Rate-limiting counters** holding IP addresses are deleted automatically within
 the hour.
 
-**Visitor fingerprints** are deleted after 25 months. Daily totals built from
+**Visitor fingerprints**, and the place recorded with each, are deleted after 25 months. Daily totals built from
 them, and the log of what happened, hold nothing about you and are kept for as
 long as Bringest runs.
 

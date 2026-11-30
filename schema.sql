@@ -86,6 +86,9 @@ CREATE TABLE IF NOT EXISTS visitor_days (
   day  TEXT NOT NULL,          -- YYYY-MM-DD, UTC
   vid  TEXT NOT NULL,
   kind TEXT NOT NULL,          -- home | host | guest | legal | other
+  country TEXT,                -- ISO 3166 code from Cloudflare's IP lookup, e.g. MX
+  region TEXT,                 -- e.g. Ciudad de México
+  city TEXT,                   -- e.g. Mexico City; never finer than a city
   PRIMARY KEY (day, vid, kind)
 ) WITHOUT ROWID;
 
