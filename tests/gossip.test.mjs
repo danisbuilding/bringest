@@ -157,6 +157,7 @@ test("the funnel and watch figures add up", async () => {
   assert.equal(s.hosts.repeat, 1);
   assert.equal(s.hosts.dated, 1);
   assert.equal(s.series.length, 8);
+  assert.equal(s.series.reduce((n, d) => n + d.newHosts, 0), s.funnel.newHosts, "daily new hosts add up");
 });
 
 test("API requests and 5xx errors are counted per day", async () => {
@@ -228,6 +229,15 @@ test("a correctly signed Access token for an allowed email is accepted, any othe
     assert.equal(await verifyAccess(req(await sign({ ...good, exp: 1 })), env), null);
     const t = await sign(good);
     assert.equal(await verifyAccess(req(t.slice(0, -4) + "AAAA"), env), null, "tampered signature");
+    // Service tokens: only an allowed Client ID gets in, and none by default.
+    const svc = { iss: `https://${team}`, aud: [aud], exp: Date.now() / 1000 + 600, sub: "", common_name: "abc.access" };
+    assert.equal(await verifyAccess(req(await sign(svc)), env), null, "no service tokens allowed by default");
+    const envSvc = { ...env, ALLOWED_SERVICE_TOKENS: "abc.access" };
+    assert.equal(await verifyAccess(req(await sign(svc)), envSvc), "service:abc.access");
+    assert.equal(await verifyAccess(req(await sign({ ...svc, common_name: "other.access" })), envSvc), null);
+    assert.equal(await verifyAccess(req(await sign({ ...svc, aud: ["other"] })), envSvc), null);
+    assert.equal(await verifyAccess(req(await sign({ ...svc, email: "someone@else.com" })), envSvc), null,
+      "an identity token for a wrong email doesn't fall through to the service check");
   } finally {
     globalThis.fetch = realFetch;
   }
