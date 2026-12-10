@@ -467,9 +467,12 @@ let state = {};
 // One-off wording for single events, keyed by event id. Everything else keeps
 // the default potluck words.
 const WORDING = {
-  "1842129cee854945": { dish: "shift", dishes: "shifts", Dishes: "Shifts", chef: "Tea Guide", chefs: "Tea Guides" }, // Tea Room Shifts (DP, Dec 2026)
+  "1842129cee854945": { bare: true, dish: "shift", dishes: "shifts", Dishes: "Shifts", chef: "Tea Guide", chefs: "Tea Guides" }, // Tea Room Shifts (DP, Dec 2026)
 };
 const DEFAULT_WORDS = { dish: "dish", dishes: "dishes", Dishes: "Dishes", chef: "chef", chefs: "chefs" };
+// bare: sign-up asks only for name and notes (no dish, hot/cold, serves or count).
+function bare() { return !!w("bare"); }
+const fval = (m, sel) => { const el = m.querySelector(sel); return el ? el.value : ""; };
 function w(k) { return ((state.event && WORDING[state.event.id]) || DEFAULT_WORDS)[k]; }
 
 /* ---------- helpers ---------- */
@@ -1598,7 +1601,7 @@ function signSheet(item) {
     ${item.host_note ? `<div class="hostnote" style="margin:0 0 .9rem">${esc(item.host_note)}</div>` : ""}
     <div class="field"><label for="gn">Your name</label>
       <input id="gn" maxlength="80" value="${esc(saved)}" placeholder="Dani"></div>
-    <div class="field"><label for="dn">What are you bringing?</label>
+    ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" placeholder="Cornbread &amp; sage stuffing"></div>
     ${tempField(null)}
     <div class="pair">
@@ -1608,7 +1611,7 @@ function signSheet(item) {
         ? `<div class="field qty"><label for="gq">${w("Dishes")}</label>
              <input id="gq" type="number" min="1" max="${remaining}" value="1"></div>`
         : ""}
-    </div>
+    </div>`}
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
       <textarea id="note" maxlength="500" placeholder="Needs 15 minutes in the oven"></textarea></div>
     <div class="field"><label for="hn">Note for the host <span class="sub">— only the host sees this</span></label>
@@ -1629,9 +1632,9 @@ function signSheet(item) {
           body: {
             guest_name: name,
             qty_claimed: qtyEl ? qtyEl.value : 1,
-            dish_name: m.querySelector("#dn").value,
+            dish_name: fval(m, "#dn"),
             serve_temp: m.dataset.temp || null,
-            serves: m.querySelector("#sv").value,
+            serves: fval(m, "#sv"),
             guest_note: m.querySelector("#note").value,
             note_to_host: m.querySelector("#hn").value,
           },
@@ -1654,11 +1657,11 @@ function claimSheet(item, c) {
     <h2>${esc(item.name)}</h2>
     <div class="field"><label for="gn">Name</label>
       <input id="gn" maxlength="80" value="${esc(c.guest_name)}"></div>
-    <div class="field"><label for="dn">What are you bringing?</label>
+    ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" value="${esc(c.dish_name || "")}"></div>
     ${tempField(c.serve_temp)}
     <div class="field"><label for="sv">Serves how many?</label>
-      <input id="sv" type="number" min="1" max="999" style="max-width:8rem" value="${c.serves || ""}"></div>
+      <input id="sv" type="number" min="1" max="999" style="max-width:8rem" value="${c.serves || ""}"></div>`}
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
       <textarea id="note" maxlength="500">${esc(c.guest_note || "")}</textarea></div>
     <div class="field"><label for="hn">Note for the host <span class="sub">— only the host sees this</span></label>
@@ -1675,9 +1678,9 @@ function claimSheet(item, c) {
       try {
         const body = {
           guest_name: m.querySelector("#gn").value,
-          dish_name: m.querySelector("#dn").value,
+          dish_name: fval(m, "#dn"),
           serve_temp: m.dataset.temp || null,
-          serves: m.querySelector("#sv").value,
+          serves: fval(m, "#sv"),
           guest_note: m.querySelector("#note").value,
         };
         // only send a host note when one was typed, so saving an edit never
