@@ -464,6 +464,14 @@ const app = document.getElementById("app");
 const modal = document.getElementById("modal");
 let state = {};
 
+// One-off wording for single events, keyed by event id. Everything else keeps
+// the default potluck words.
+const WORDING = {
+  "1842129cee854945": { dish: "shift", dishes: "shifts", Dishes: "Shifts", chef: "Tea Guide", chefs: "Tea Guides" }, // Tea Room Shifts (DP, Dec 2026)
+};
+const DEFAULT_WORDS = { dish: "dish", dishes: "dishes", Dishes: "Dishes", chef: "chef", chefs: "chefs" };
+function w(k) { return ((state.event && WORDING[state.event.id]) || DEFAULT_WORDS)[k]; }
+
 /* ---------- helpers ---------- */
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -972,7 +980,7 @@ function hostRow(item) {
       ${item.host_note ? `<div class="hostnote">${esc(item.host_note)}</div>` : ""}
       ${item.claims.length
         ? `<div class="sigs">${item.claims.map((c) => sigLine(c, false)).join("")}</div>`
-        : `<div class="absent">No chef yet</div>`}
+        : `<div class="absent">No ${w("chef")} yet</div>`}
       <div class="tap"><span>Tap to edit</span>${ICON.chev}</div>
     </li>`;
 }
@@ -1524,8 +1532,8 @@ function headBlock(event, outstanding) {
   const status = outstanding === null ? ""
     : outstanding > 0
       ? `<div class="summary"><span class="chip">${Math.min(outstanding, 99)}</span>
-         <span>dish${outstanding === 1 ? "" : "es"} need${outstanding === 1 ? "s" : ""} chefs</span></div>`
-      : `<div class="summary all">${ICON.smile}<span>All dishes covered</span></div>`;
+         <span>${outstanding === 1 ? w("dish") : w("dishes")} need${outstanding === 1 ? "s" : ""} ${w("chefs")}</span></div>`
+      : `<div class="summary all">${ICON.smile}<span>All ${w("dishes")} covered</span></div>`;
   return `<div class="head"><h1>${esc(event.title)}</h1>${rows}${status}</div>`;
 }
 
@@ -1577,7 +1585,7 @@ function guestRow(item) {
       ${item.host_note ? `<div class="hostnote">${esc(item.host_note)}</div>` : ""}
       ${item.claims.length
         ? `<div class="sigs">${item.claims.map((c) => sigLine(c, true)).join("")}</div>`
-        : `<div class="absent">No chef yet</div>`}
+        : `<div class="absent">No ${w("chef")} yet</div>`}
       ${full ? "" : `<div class="tap"><span>Tap to sign up</span>${ICON.chev}</div>`}
     </li>`;
 }
@@ -1597,7 +1605,7 @@ function signSheet(item) {
       <div class="field" style="flex:1"><label for="sv">Serves how many?</label>
         <input id="sv" type="number" min="1" max="999" placeholder="8"></div>
       ${remaining > 1
-        ? `<div class="field qty"><label for="gq">Dishes</label>
+        ? `<div class="field qty"><label for="gq">${w("Dishes")}</label>
              <input id="gq" type="number" min="1" max="${remaining}" value="1"></div>`
         : ""}
     </div>
@@ -1706,7 +1714,7 @@ function claimSheet(item, c) {
 // picker wheel on iOS.
 function tempField(current) {
   return `
-    <div class="field"><label id="templabel">Hot or cold dish?</label>
+    <div class="field"><label id="templabel">Hot or cold ${w("dish")}?</label>
       <div class="choice" role="group" aria-labelledby="templabel">
         <button type="button" data-temp="hot"  aria-pressed="${current === "hot"}">Hot</button>
         <button type="button" data-temp="cold" aria-pressed="${current === "cold"}">Cold</button>
