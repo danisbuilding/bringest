@@ -1600,7 +1600,7 @@ function signSheet(item) {
     <h2>${esc(item.name)}</h2>
     ${item.host_note ? `<div class="hostnote" style="margin:0 0 .9rem">${esc(item.host_note)}</div>` : ""}
     <div class="field"><label for="gn">Your name</label>
-      <input id="gn" maxlength="80" value="${esc(saved)}" placeholder="Dani"></div>
+      <input id="gn" maxlength="80" value="${esc(saved)}" placeholder="${bare() ? "" : "Dani"}"></div>
     ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" placeholder="Cornbread &amp; sage stuffing"></div>
     ${tempField(null)}
@@ -1613,9 +1613,9 @@ function signSheet(item) {
         : ""}
     </div>`}
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
-      <textarea id="note" maxlength="500" placeholder="Needs 15 minutes in the oven"></textarea></div>
+      <textarea id="note" maxlength="500" placeholder="${bare() ? "" : "Needs 15 minutes in the oven"}"></textarea></div>
     <div class="field"><label for="hn">Note for the host <span class="sub">— only the host sees this</span></label>
-      <textarea id="hn" maxlength="500" placeholder="Allergies, timing, anything else"></textarea></div>
+      <textarea id="hn" maxlength="500" placeholder="${bare() ? "" : "Allergies, timing, anything else"}"></textarea></div>
     <div class="row-btns" style="margin-top:1rem">
       <button class="btn" id="save">Sign me up</button>
       <button class="btn quiet" data-close>Cancel</button>
@@ -1665,7 +1665,7 @@ function claimSheet(item, c) {
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
       <textarea id="note" maxlength="500">${esc(c.guest_note || "")}</textarea></div>
     <div class="field"><label for="hn">Note for the host <span class="sub">— only the host sees this</span></label>
-      <textarea id="hn" maxlength="500" placeholder="Allergies, timing, anything else"></textarea></div>
+      <textarea id="hn" maxlength="500" placeholder="${bare() ? "" : "Allergies, timing, anything else"}"></textarea></div>
     <p class="tiny muted" style="margin-top:.5rem">A note to the host isn't shown here once sent.</p>
     <div class="row-btns" style="margin-top:1rem">
       <button class="btn" id="save">Save changes</button>
