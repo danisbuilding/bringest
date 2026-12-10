@@ -306,7 +306,7 @@ function countryName(code) {
 }
 
 function hosts(d) {
-  const f = d.funnel, h = d.hosts;
+  const f = d.funnel, h = d.hosts, A = d.agents || { calls: 0, errors: 0, events: 0 };
   const tTotal = h.themes.reduce((a, t) => a + t.n, 0);
   const THEME = { forest: "#012F19", teal: "#2A6D6C", ocean: "#002B4A", indigo: "#1E2648", plum: "#371F3E", oxblood: "#461A1B", chocolate: "#3E2108", charcoal: "#22292F", burnt: "#AA3704" };
   return `
@@ -327,6 +327,8 @@ function hosts(d) {
       <div class="row"><span>Set a date</span><span class="mono">${pct(ratio(h.dated, f.events))} · ${n(h.dated)}</span></div>
       <div class="row"><span>Added a photo</span><span class="mono">${pct(ratio(h.photos, f.events))} · ${n(h.photos)}</span></div>
       <div class="row"><span>Got a sign-up</span><span class="mono">${pct(ratio(f.activated, f.events))} · ${n(f.activated)}</span></div>
+      <div class="row"><span>Made by an agent</span><span class="mono">${pct(ratio(A.events, f.events))} · ${n(A.events)}</span></div>
+      <div class="row"><span>Agent calls</span><span class="mono">${n(A.calls)} · ${n(A.errors)} failed</span></div>
     </div></div>
   </section>`;
 }

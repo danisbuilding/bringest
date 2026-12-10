@@ -134,3 +134,14 @@ CREATE TABLE IF NOT EXISTS excluded_hosts (
   host_id TEXT PRIMARY KEY,
   note    TEXT
 );
+
+-- Calls from AI agents through bringest.com/mcp (JBond), per day, tool and
+-- outcome. Counts and time only: never arguments, results, keys or addresses.
+CREATE TABLE IF NOT EXISTS agent_calls (
+  day  TEXT NOT NULL,          -- YYYY-MM-DD, UTC
+  tool TEXT NOT NULL,          -- create_event | add_items | get_event | list_events
+  ok   INTEGER NOT NULL,       -- 1 = succeeded, 0 = returned an error
+  n    INTEGER NOT NULL DEFAULT 0,
+  ms   INTEGER NOT NULL DEFAULT 0,  -- summed handler time
+  PRIMARY KEY (day, tool, ok)
+) WITHOUT ROWID;

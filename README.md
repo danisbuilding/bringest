@@ -38,10 +38,13 @@ functions/api/[[path]].js  the whole API, one onRequest handler
 functions/img/[[path]].js  serves header photos out of R2, outside /api
 functions/_middleware.js   hostname split: gossip.bringest.com gets the dashboard, behind Access
 lib/gossip.js              Access token check and the dashboard's figures
+lib/jbond.js               JBond: the app-agnostic MCP protocol core
+functions/mcp.js           Bringest's MCP server at /mcp: four host-side tools for AI agents
 public/gossip/index.html   Gossip, the operator dashboard (only reachable on its own hostname)
 schema.sql                 D1 and R2 shapes
 tests/api.test.mjs         56 integration tests
-tests/gossip.test.mjs      14 tests for the beacon, activity log, figures and the gate
+tests/gossip.test.mjs      tests for the beacon, activity log, figures and the gate
+tests/mcp.test.mjs         tests for the JBond core and the /mcp tools
 ```
 
 No framework, no bundler, no dependencies.
@@ -49,7 +52,7 @@ No framework, no bundler, no dependencies.
 ## Tests
 
 ```
-node --test tests/api.test.mjs tests/gossip.test.mjs
+node --test tests/api.test.mjs tests/gossip.test.mjs tests/mcp.test.mjs
 ```
 
 Needs Node 22+ (`node:sqlite`). No network, no wrangler, no database — the suite
@@ -59,6 +62,26 @@ over a `Map`.
 Rendering is checked against a server that parses `public/_headers` and applies
 it, because a plain static server ignores the CSP — which is how a CSP bug
 shipped once already.
+
+## For AI agents (MCP)
+
+`https://bringest.com/mcp` is a remote MCP server, so a person's AI agent can
+make and check potlucks without opening the site. It is the first instance of
+JBond: `lib/jbond.js` speaks the protocol (stateless Streamable HTTP, JSON
+only, no SDK), and `functions/mcp.js` holds Bringest's tools.
+
+| Tool | Does |
+|---|---|
+| `create_event` | New event and list in one step; returns the guest link and, for a new host, the host link (once) |
+| `add_items` | Adds to an event's list |
+| `get_event` | The list with every sign-up, private notes to the host included |
+| `list_events` | A host's events with how much is claimed |
+
+Every tool goes through the real API handler, so caps, validation and the
+guest/host column split apply unchanged. Agent writes get their own throttle
+buckets (`jbond:k:` per host key, `jbond:ip:` otherwise). No deletes. Each call
+is counted in `agent_calls` (day, tool, outcome, count, time), which Gossip
+shows on the Hosts tab. To use it in Claude, add the URL as a custom connector.
 
 ## Header photos
 
