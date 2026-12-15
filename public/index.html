@@ -301,12 +301,6 @@ h2{font-size:1.15rem;font-weight:700;margin:0}
   margin-top:1px}
 label .sub{font-weight:400}
 
-/* ---- hot / cold ---- */
-.choice{display:flex;gap:.5rem}
-.choice button{flex:1;min-height:48px;border:2.5px solid var(--ink);background:#fff;color:var(--ink);
-  border-radius:11px;font-weight:700;font-size:.95rem;cursor:pointer}
-.choice button[aria-pressed="true"]{background:var(--ink);color:#fff}
-
 /* ---- host-only notes ---- */
 .notes{border:4px solid var(--ink);background:#fff;box-shadow:4px 4px 0 var(--ink);
   border-radius:16px 13px 19px 10px/10px 19px 13px 16px;padding:.85rem .95rem;margin-bottom:1rem}
@@ -470,7 +464,7 @@ const WORDING = {
   "1842129cee854945": { bare: true, dish: "shift", dishes: "shifts", Dishes: "Shifts", chef: "Tea Guide", chefs: "Tea Guides" }, // Tea Room Shifts (DP, Dec 2026)
 };
 const DEFAULT_WORDS = { dish: "dish", dishes: "dishes", Dishes: "Dishes", chef: "chef", chefs: "chefs" };
-// bare: sign-up asks only for name and notes (no dish, hot/cold, serves or count).
+// bare: sign-up asks only for name and notes (no dish, serves or count).
 function bare() { return !!w("bare"); }
 const fval = (m, sel) => { const el = m.querySelector(sel); return el ? el.value : ""; };
 function w(k) { return ((state.event && WORDING[state.event.id]) || DEFAULT_WORDS)[k]; }
@@ -1299,10 +1293,9 @@ function wireShareBlocks(event, key, guestUrl) {
 }
 
 // The dark-green header block: title, details, and the one-line status.
-// chef name (the edit link) -> dish -> "Hot · Serves 8 · note"
+// chef name (the edit link) -> dish -> "Serves 8 · note"
 function sigLine(c, editable) {
   const bits = [];
-  if (c.serve_temp) bits.push(c.serve_temp === "hot" ? "Hot" : "Cold");
   if (c.serves) bits.push("Serves " + c.serves);
   if (c.guest_note) bits.push(esc(c.guest_note));
   const who = esc(c.guest_name) + (c.qty_claimed > 1 ? " &times;" + c.qty_claimed : "");
@@ -1603,7 +1596,6 @@ function signSheet(item) {
       <input id="gn" maxlength="80" value="${esc(saved)}" placeholder="${bare() ? "" : "Dani"}"></div>
     ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" placeholder="Cornbread &amp; sage stuffing"></div>
-    ${tempField(null)}
     <div class="pair">
       <div class="field" style="flex:1"><label for="sv">Serves how many?</label>
         <input id="sv" type="number" min="1" max="999" placeholder="8"></div>
@@ -1620,7 +1612,6 @@ function signSheet(item) {
       <button class="btn" id="save">Sign me up</button>
       <button class="btn quiet" data-close>Cancel</button>
     </div>`, (m) => {
-    wireTempField(m);
     m.querySelector("#save").addEventListener("click", async (e) => {
       const name = m.querySelector("#gn").value.trim();
       if (!name) return toast("Add your name so the host knows who's bringing it.");
@@ -1633,7 +1624,6 @@ function signSheet(item) {
             guest_name: name,
             qty_claimed: qtyEl ? qtyEl.value : 1,
             dish_name: fval(m, "#dn"),
-            serve_temp: m.dataset.temp || null,
             serves: fval(m, "#sv"),
             guest_note: m.querySelector("#note").value,
             note_to_host: m.querySelector("#hn").value,
@@ -1659,7 +1649,6 @@ function claimSheet(item, c) {
       <input id="gn" maxlength="80" value="${esc(c.guest_name)}"></div>
     ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" value="${esc(c.dish_name || "")}"></div>
-    ${tempField(c.serve_temp)}
     <div class="field"><label for="sv">Serves how many?</label>
       <input id="sv" type="number" min="1" max="999" style="max-width:8rem" value="${c.serves || ""}"></div>`}
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
@@ -1672,14 +1661,12 @@ function claimSheet(item, c) {
       <button class="btn quiet" data-close>Cancel</button>
       <button class="btn danger" id="del">Cancel sign-up</button>
     </div>`, (m) => {
-    wireTempField(m);
     m.querySelector("#save").addEventListener("click", async (e) => {
       e.target.disabled = true;
       try {
         const body = {
           guest_name: m.querySelector("#gn").value,
           dish_name: fval(m, "#dn"),
-          serve_temp: m.dataset.temp || null,
           serves: fval(m, "#sv"),
           guest_note: m.querySelector("#note").value,
         };
@@ -1711,35 +1698,6 @@ function claimSheet(item, c) {
       }
     });
   });
-}
-
-// Two buttons, not a <select>: a binary choice doesn't deserve a full-screen
-// picker wheel on iOS.
-function tempField(current) {
-  return `
-    <div class="field"><label id="templabel">Hot or cold ${w("dish")}?</label>
-      <div class="choice" role="group" aria-labelledby="templabel">
-        <button type="button" data-temp="hot"  aria-pressed="${current === "hot"}">Hot</button>
-        <button type="button" data-temp="cold" aria-pressed="${current === "cold"}">Cold</button>
-      </div>
-    </div>`;
-}
-
-function wireTempField(m) {
-  const buttons = [...m.querySelectorAll("[data-temp]")];
-  const pressed = buttons.find((b) => b.getAttribute("aria-pressed") === "true");
-  if (pressed) m.dataset.temp = pressed.dataset.temp;
-  buttons.forEach((b) =>
-    b.addEventListener("click", () => {
-      const already = b.getAttribute("aria-pressed") === "true";
-      buttons.forEach((x) => x.setAttribute("aria-pressed", "false"));
-      if (already) {
-        delete m.dataset.temp;
-      } else {
-        b.setAttribute("aria-pressed", "true");
-        m.dataset.temp = b.dataset.temp;
-      }
-    }));
 }
 
 // One <footer> element, always a direct child of .wrap, because .wrap is a
