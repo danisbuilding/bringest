@@ -718,3 +718,23 @@ test("a recent host with no events yet is not swept", async () => {
     .bind(body.host_key).first();
   assert.equal(row.n, 1, "someone who just minted a key must keep it");
 });
+
+test("asking about hot or cold dishes is off by default and the host can switch it", async () => {
+  const call = client();
+  const { body: h } = await call("POST", "hosts", {});
+  const key = h.host_key;
+  const plain = await call("POST", `hosts/${key}/events`, { title: "A" });
+  assert.equal(plain.body.event.ask_temp, 0);
+  const asked = await call("POST", `hosts/${key}/events`, { title: "B", ask_temp: true });
+  assert.equal(asked.body.event.ask_temp, 1);
+
+  const on = await call("PATCH", `events/${plain.body.event.id}?key=${key}`, { ask_temp: true });
+  assert.equal(on.body.event.ask_temp, 1);
+  // an edit that doesn't mention it leaves it alone
+  const kept = await call("PATCH", `events/${plain.body.event.id}?key=${key}`, { title: "A2" });
+  assert.equal(kept.body.event.ask_temp, 1);
+  const guest = await call("GET", `public/${plain.body.event.slug}`);
+  assert.equal(guest.body.event.ask_temp, 1);
+  const off = await call("PATCH", `events/${plain.body.event.id}?key=${key}`, { ask_temp: false });
+  assert.equal(off.body.event.ask_temp, 0);
+});

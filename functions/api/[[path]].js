@@ -499,8 +499,8 @@ async function handle(context) {
       const id = uid();
       const created = await db
         .prepare(
-          `INSERT INTO events (id, host_id, slug, title, when_text, starts_at, location, description, archived, theme, created_at)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?
+          `INSERT INTO events (id, host_id, slug, title, when_text, starts_at, location, description, archived, theme, ask_temp, created_at)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?
            WHERE (SELECT COUNT(*) FROM events WHERE host_id = ? AND archived = 0) < ?`
         )
         .bind(
@@ -513,6 +513,7 @@ async function handle(context) {
           clean(body.location, 200),
           clean(body.description, 1000),
           themeKey(body.theme),
+          body.ask_temp ? 1 : 0,
           now(),
           host.id,
           MAX_ACTIVE_EVENTS
@@ -542,7 +543,7 @@ async function handle(context) {
         // re-checked inside the write rather than before it.
         const updated = await db
           .prepare(
-            `UPDATE events SET title = ?, when_text = ?, starts_at = ?, location = ?, description = ?, archived = ?, theme = ?
+            `UPDATE events SET title = ?, when_text = ?, starts_at = ?, location = ?, description = ?, archived = ?, theme = ?, ask_temp = ?
              WHERE id = ?
                AND (? = 0 OR (SELECT COUNT(*) FROM events WHERE host_id = ? AND archived = 0) < ?)`
           )
@@ -554,6 +555,7 @@ async function handle(context) {
             "description" in body ? clean(body.description, 1000) : e.description,
             nextArchived,
             "theme" in body ? themeKey(body.theme) : e.theme,
+            "ask_temp" in body ? (body.ask_temp ? 1 : 0) : e.ask_temp,
             e.id,
             reviving ? 1 : 0,
             owned.host.id,
@@ -715,6 +717,7 @@ async function handle(context) {
           archived: event.archived,
           theme: event.theme,
           header_image: event.header_image,
+          ask_temp: event.ask_temp,
         },
         items: await loadItems(db, event.id, "guest"),
       });

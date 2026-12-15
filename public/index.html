@@ -301,6 +301,24 @@ h2{font-size:1.15rem;font-weight:700;margin:0}
   margin-top:1px}
 label .sub{font-weight:400}
 
+/* ---- hot / cold ---- */
+.choice{display:flex;gap:.5rem}
+.choice button{flex:1;min-height:48px;border:2.5px solid var(--ink);background:#fff;color:var(--ink);
+  border-radius:11px;font-weight:700;font-size:.95rem;cursor:pointer}
+.choice button[aria-pressed="true"]{background:var(--ink);color:#fff}
+
+/* ---- on/off switch (event settings) ---- */
+.switch{display:flex;align-items:center;gap:.75rem;margin:.2rem 0 1rem;cursor:pointer;font-weight:600;
+  font-size:.95rem;line-height:1.35}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch .track{flex:none;position:relative;width:46px;height:28px;border-radius:14px;
+  border:2.5px solid var(--ink);background:#fff;transition:background .15s}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;
+  background:var(--ink);transition:transform .15s}
+.switch input:checked + .track{background:var(--ink)}
+.switch input:checked + .track::after{background:#fff;transform:translateX(18px)}
+.switch input:focus-visible + .track{outline:3px solid var(--name);outline-offset:2px}
+
 /* ---- host-only notes ---- */
 .notes{border:4px solid var(--ink);background:#fff;box-shadow:4px 4px 0 var(--ink);
   border-radius:16px 13px 19px 10px/10px 19px 13px 16px;padding:.85rem .95rem;margin-bottom:1rem}
@@ -466,6 +484,8 @@ const WORDING = {
 const DEFAULT_WORDS = { dish: "dish", dishes: "dishes", Dishes: "Dishes", chef: "chef", chefs: "chefs" };
 // bare: sign-up asks only for name and notes (no dish, serves or count).
 function bare() { return !!w("bare"); }
+// The host's per-event switch; off unless they turned it on.
+function askTemp() { return !bare() && !!(state.event && state.event.ask_temp); }
 const fval = (m, sel) => { const el = m.querySelector(sel); return el ? el.value : ""; };
 function w(k) { return ((state.event && WORDING[state.event.id]) || DEFAULT_WORDS)[k]; }
 
@@ -771,6 +791,7 @@ function newEventSheet(key) {
     <div class="field"><label for="l">Where</label><input id="l" placeholder="My place"></div>
     <div class="field"><label for="d">Anything guests should know</label><textarea id="d" placeholder="Bring a chair if you have one."></textarea></div>
     ${imageField({})}
+    <label class="switch"><input type="checkbox" id="at" role="switch"><span class="track" aria-hidden="true"></span>Ask guests about hot or cold dishes</label>
     ${themePicker("forest")}
     <div class="row-btns" style="margin-top:1rem">
       <button class="btn" id="save">Create event</button>
@@ -792,6 +813,7 @@ function newEventSheet(key) {
             location: m.querySelector("#l").value,
             description: m.querySelector("#d").value,
             theme: m.dataset.theme,
+            ask_temp: m.querySelector("#at").checked,
           },
         });
         // The image hangs off an event id, so it can only go up once the
@@ -992,6 +1014,7 @@ function eventSheet() {
     <div class="field"><label for="l">Where</label><input id="l" value="${esc(event.location || "")}"></div>
     <div class="field"><label for="d">Anything guests should know</label><textarea id="d">${esc(event.description || "")}</textarea></div>
     ${imageField(event)}
+    <label class="switch"><input type="checkbox" id="at" role="switch"${event.ask_temp ? " checked" : ""}><span class="track" aria-hidden="true"></span>Ask guests about hot or cold dishes</label>
     ${themePicker(event.theme)}
     <div class="row-btns" style="margin-top:1rem">
       <button class="btn" id="save">Save changes</button>
@@ -1014,6 +1037,7 @@ function eventSheet() {
             location: m.querySelector("#l").value,
             description: m.querySelector("#d").value,
             theme: m.dataset.theme,
+            ask_temp: m.querySelector("#at").checked,
           },
         });
         if (blob) updated = await putBanner(event.id, key, blob);
@@ -1293,9 +1317,10 @@ function wireShareBlocks(event, key, guestUrl) {
 }
 
 // The dark-green header block: title, details, and the one-line status.
-// chef name (the edit link) -> dish -> "Serves 8 · note"
+// chef name (the edit link) -> dish -> "Hot · Serves 8 · note" (Hot/Cold only when the host asks)
 function sigLine(c, editable) {
   const bits = [];
+  if (c.serve_temp && askTemp()) bits.push(c.serve_temp === "hot" ? "Hot" : "Cold");
   if (c.serves) bits.push("Serves " + c.serves);
   if (c.guest_note) bits.push(esc(c.guest_note));
   const who = esc(c.guest_name) + (c.qty_claimed > 1 ? " &times;" + c.qty_claimed : "");
@@ -1596,6 +1621,7 @@ function signSheet(item) {
       <input id="gn" maxlength="80" value="${esc(saved)}" placeholder="${bare() ? "" : "Dani"}"></div>
     ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" placeholder="Cornbread &amp; sage stuffing"></div>
+    ${askTemp() ? tempField(null) : ""}
     <div class="pair">
       <div class="field" style="flex:1"><label for="sv">Serves how many?</label>
         <input id="sv" type="number" min="1" max="999" placeholder="8"></div>
@@ -1612,6 +1638,7 @@ function signSheet(item) {
       <button class="btn" id="save">Sign me up</button>
       <button class="btn quiet" data-close>Cancel</button>
     </div>`, (m) => {
+    wireTempField(m);
     m.querySelector("#save").addEventListener("click", async (e) => {
       const name = m.querySelector("#gn").value.trim();
       if (!name) return toast("Add your name so the host knows who's bringing it.");
@@ -1624,6 +1651,7 @@ function signSheet(item) {
             guest_name: name,
             qty_claimed: qtyEl ? qtyEl.value : 1,
             dish_name: fval(m, "#dn"),
+            ...(askTemp() ? { serve_temp: m.dataset.temp || null } : {}),
             serves: fval(m, "#sv"),
             guest_note: m.querySelector("#note").value,
             note_to_host: m.querySelector("#hn").value,
@@ -1649,6 +1677,7 @@ function claimSheet(item, c) {
       <input id="gn" maxlength="80" value="${esc(c.guest_name)}"></div>
     ${bare() ? "" : `<div class="field"><label for="dn">What are you bringing?</label>
       <input id="dn" maxlength="120" value="${esc(c.dish_name || "")}"></div>
+    ${askTemp() ? tempField(c.serve_temp) : ""}
     <div class="field"><label for="sv">Serves how many?</label>
       <input id="sv" type="number" min="1" max="999" style="max-width:8rem" value="${c.serves || ""}"></div>`}
     <div class="field"><label for="note">Note for everyone <span class="sub">— shown on the list</span></label>
@@ -1661,12 +1690,14 @@ function claimSheet(item, c) {
       <button class="btn quiet" data-close>Cancel</button>
       <button class="btn danger" id="del">Cancel sign-up</button>
     </div>`, (m) => {
+    wireTempField(m);
     m.querySelector("#save").addEventListener("click", async (e) => {
       e.target.disabled = true;
       try {
         const body = {
           guest_name: m.querySelector("#gn").value,
           dish_name: fval(m, "#dn"),
+          ...(askTemp() ? { serve_temp: m.dataset.temp || null } : {}),
           serves: fval(m, "#sv"),
           guest_note: m.querySelector("#note").value,
         };
@@ -1698,6 +1729,35 @@ function claimSheet(item, c) {
       }
     });
   });
+}
+
+// Two buttons, not a <select>: a binary choice doesn't deserve a full-screen
+// picker wheel on iOS.
+function tempField(current) {
+  return `
+    <div class="field"><label id="templabel">Hot or cold ${w("dish")}?</label>
+      <div class="choice" role="group" aria-labelledby="templabel">
+        <button type="button" data-temp="hot"  aria-pressed="${current === "hot"}">Hot</button>
+        <button type="button" data-temp="cold" aria-pressed="${current === "cold"}">Cold</button>
+      </div>
+    </div>`;
+}
+
+function wireTempField(m) {
+  const buttons = [...m.querySelectorAll("[data-temp]")];
+  const pressed = buttons.find((b) => b.getAttribute("aria-pressed") === "true");
+  if (pressed) m.dataset.temp = pressed.dataset.temp;
+  buttons.forEach((b) =>
+    b.addEventListener("click", () => {
+      const already = b.getAttribute("aria-pressed") === "true";
+      buttons.forEach((x) => x.setAttribute("aria-pressed", "false"));
+      if (already) {
+        delete m.dataset.temp;
+      } else {
+        b.setAttribute("aria-pressed", "true");
+        m.dataset.temp = b.dataset.temp;
+      }
+    }));
 }
 
 // One <footer> element, always a direct child of .wrap, because .wrap is a

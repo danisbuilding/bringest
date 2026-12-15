@@ -29,6 +29,10 @@ CREATE TABLE IF NOT EXISTS events (
   -- NULL = no image, and the guest page top looks as it did before.
   -- The R2 key is this string without the leading slash.
   header_image TEXT,
+  -- 1 = the host asked for guests to say whether their dish is hot or cold.
+  -- Off by default. Added Dec 2026 with:
+  --   ALTER TABLE events ADD COLUMN ask_temp INTEGER NOT NULL DEFAULT 0;
+  ask_temp    INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_host ON events(host_id);
