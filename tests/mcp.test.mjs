@@ -69,15 +69,16 @@ test("initialize answers an unknown version with the newest it has", async () =>
   assert.equal(body.result.protocolVersion, PROTOCOL_VERSIONS[0]);
 });
 
-test("tools/list shows four tools with read-only hints on the readers", async () => {
+test("tools/list shows five tools with read-only hints on the readers", async () => {
   const { body } = await agent().rpc("tools/list", {});
   const byName = Object.fromEntries(body.result.tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ["add_items", "create_event", "get_event", "list_events"]);
+  assert.deepEqual(Object.keys(byName).sort(), ["add_items", "create_event", "get_event", "list_events", "remove_item"]);
   assert.equal(byName.get_event.annotations.readOnlyHint, true);
   assert.equal(byName.list_events.annotations.readOnlyHint, true);
   assert.equal(byName.create_event.annotations.readOnlyHint, false);
+  assert.equal(byName.remove_item.annotations.destructiveHint, true);
   for (const t of body.result.tools) {
-    assert.equal(t.annotations.destructiveHint, false);
+    if (t.name !== "remove_item") assert.equal(t.annotations.destructiveHint, false);
     assert.equal(t.handler, undefined);
   }
 });
@@ -222,6 +223,31 @@ test("every call is counted for analytics, and Gossip reads it", async () => {
   assert.deepEqual(rows, [{ tool: "create_event", ok: 1, n: 1 }, { tool: "list_events", ok: 0, n: 1 }]);
   const stats = await gossipStats(a.DB, "all", { countingFrom: "2000-01-01T00:00:00.000Z" });
   assert.deepEqual(stats.agents, { calls: 2, errors: 1, events: 1 });
+});
+
+test("remove_item removes unclaimed items and keeps anything a guest signed up for", async () => {
+  const a = agent();
+  const made = (await a.call("create_event", { title: "Posada", items: ["Tamales", "Ponche", "Churros"] })).data;
+  const key = keyOf(made.host_link);
+  const item = a.DB.raw.prepare("SELECT id FROM items WHERE name = 'Tamales'").get();
+  const req = new Request(`https://bringest.test/api/items/${item.id}/claims`, {
+    method: "POST",
+    headers: { "cf-connecting-ip": "10.8.8.9", "content-type": "application/json" },
+    body: JSON.stringify({ guest_name: "Paul" }),
+  });
+  assert.equal((await api({ request: req, env: { DB: a.DB }, params: { path: ["items", item.id, "claims"] } })).status, 200);
+
+  const r = await a.call("remove_item", { host_link: made.host_link, items: ["tamales", " Churros ", "Piñata"] });
+  assert.equal(r.isError, false);
+  assert.deepEqual(r.data.removed, ["Churros"]);
+  assert.deepEqual(r.data.kept.map((k) => k.name), ["Tamales", "Piñata"]);
+  assert.match(r.data.kept[0].reason, /Paul/);
+  assert.deepEqual(r.data.items.map((i) => i.name), ["Tamales", "Ponche"]);
+  assert.equal(a.DB.raw.prepare("SELECT COUNT(*) AS n FROM claims").get().n, 1);
+  assert.ok(!r.text.includes(key));
+
+  const empty = await a.call("remove_item", { host_link: made.host_link, items: [] });
+  assert.equal(empty.isError, true);
 });
 
 /* ---- the core on its own ------------------------------------------------ */

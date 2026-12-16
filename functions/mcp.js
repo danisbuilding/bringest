@@ -270,6 +270,57 @@ export const tools = [
     },
   },
   {
+    name: "remove_item",
+    title: "Remove from a potluck list",
+    description:
+      "Use when the person wants items taken off an event's list. Needs their host link. Name the items as they appear on the list. " +
+      "Only items nobody has signed up for are removed; an item with sign-ups is kept and reported, and the person removes it on the host page, " +
+      "so a guest's sign-up never disappears without the host seeing it. Returns what was removed, what was kept and why, and the list after.",
+    destructive: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        host_link: HOST_LINK,
+        event_id: { type: "string", description: "Which event, from list_events. Not needed if the host link ends in an event id or the host has one active event." },
+        items: { type: "array", items: { type: "string" }, description: "Names of the items to remove, as they appear on the list." },
+      },
+      required: ["host_link", "items"],
+    },
+    async handler(args, ctx) {
+      const { key, eventId: linkEvent } = needLink(args);
+      const eventId = await pickEvent(ctx, key, linkEvent, args.event_id);
+      const wanted = args.items.filter((n) => typeof n === "string" && n.trim());
+      if (!wanted.length) throw new ToolError("bad_arguments", "Name at least one item to remove.");
+      const { event, items } = await api_(ctx, "GET", `events/${eventId}`, { key });
+      const norm = (t) => t.trim().toLowerCase();
+      const removed = [];
+      const kept = [];
+      let list = items;
+      for (const name of wanted) {
+        const matches = items.filter((i) => norm(i.name) === norm(name));
+        if (!matches.length) { kept.push({ name, reason: "Not on the list." }); continue; }
+        if (matches.length > 1) { kept.push({ name, reason: "More than one item has this name; remove it on the host page." }); continue; }
+        const item = matches[0];
+        if (item.claims.length) {
+          const who = item.claims.map((c) => c.guest_name).join(", ");
+          kept.push({ name: item.name, reason: `Signed up for by ${who}; remove it on the host page if you're sure.` });
+          continue;
+        }
+        // The API deletes an item's sign-ups along with it. The check above
+        // runs just before, so the only way to lose one is a guest signing up
+        // in the same instant; acceptable for a list this size.
+        list = (await api_(ctx, "DELETE", `items/${item.id}`, { key })).items;
+        removed.push(item.name);
+      }
+      return {
+        event: eventFields(event),
+        removed,
+        ...(kept.length ? { kept } : {}),
+        items: itemSummary(list, false),
+      };
+    },
+  },
+  {
     name: "get_event",
     title: "See a potluck's sign-ups",
     description:

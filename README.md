@@ -39,7 +39,7 @@ functions/img/[[path]].js  serves header photos out of R2, outside /api
 functions/_middleware.js   hostname split: gossip.bringest.com gets the dashboard, behind Access
 lib/gossip.js              Access token check and the dashboard's figures
 lib/jbond.js               JBond: the app-agnostic MCP protocol core
-functions/mcp.js           Bringest's MCP server at /mcp: four host-side tools for AI agents
+functions/mcp.js           Bringest's MCP server at /mcp: five host-side tools for AI agents
 public/gossip/index.html   Gossip, the operator dashboard (only reachable on its own hostname)
 schema.sql                 D1 and R2 shapes
 tests/api.test.mjs         56 integration tests
@@ -74,12 +74,14 @@ only, no SDK), and `functions/mcp.js` holds Bringest's tools.
 |---|---|
 | `create_event` | New event and list in one step; returns the guest link and, for a new host, the host link (once) |
 | `add_items` | Adds to an event's list |
+| `remove_item` | Removes items by name, only if nobody has signed up for them |
 | `get_event` | The list with every sign-up, private notes to the host included |
 | `list_events` | A host's events with how much is claimed |
 
 Every tool goes through the real API handler, so caps, validation and the
 guest/host column split apply unchanged. Agent writes get their own throttle
-buckets (`jbond:k:` per host key, `jbond:ip:` otherwise). No deletes. Each call
+buckets (`jbond:k:` per host key, `jbond:ip:` otherwise). The only delete is
+`remove_item`, which refuses any item a guest has signed up for. Each call
 is counted in `agent_calls` (day, tool, outcome, count, time), which Gossip
 shows on the Hosts tab. To use it in Claude, add the URL as a custom connector.
 
