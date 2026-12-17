@@ -1,4 +1,5 @@
 // Bringest's MCP server: the first JBond instance, at bringest.com/mcp.
+// Host tools need the host link; guest tools need only the guest link.
 //
 // The JBond core (lib/jbond.js) speaks the protocol; this file is only the
 // Bringest part: four host-side tools and an analytics adapter. Every tool goes
@@ -37,10 +38,10 @@ const ERROR_CODES = { 400: "bad_request", 404: "not_found", 409: "conflict", 413
 
 // Agent traffic gets its own throttle buckets: per host key when there is one,
 // per address otherwise, so it never shares a budget with people on the site.
-async function api_(ctx, method, path, { key, body } = {}) {
+async function api_(ctx, method, path, { key, body, bucket: forced } = {}) {
   const origin = new URL(ctx.request.url).origin;
   const ip = ctx.request.headers.get("cf-connecting-ip") || "unknown";
-  const bucket = key ? `jbond:k:${await shortHash(key)}` : `jbond:ip:${ip}`;
+  const bucket = forced || (key ? `jbond:k:${await shortHash(key)}` : `jbond:ip:${ip}`);
   const request = new Request(`${origin}/api/${path}${key ? `?key=${encodeURIComponent(key)}` : ""}`, {
     method,
     headers: { "cf-connecting-ip": bucket, "content-type": "application/json", "user-agent": "jbond" },
@@ -73,6 +74,36 @@ function needLink(args) {
     throw new ToolError("bad_link", "That isn't a Bringest host link. It looks like https://bringest.com/h/… — ask the person for the link they saved when they made the event.");
   }
   return parsed;
+}
+
+// Guest links are /e/<12-character slug>. Accepts the full link or the slug.
+export function parseGuestLink(raw) {
+  const s = String(raw || "").trim();
+  const m = s.match(/\/e\/([a-z0-9]{8,32})/i);
+  if (m) return m[1];
+  if (/^[a-z0-9]{8,32}$/i.test(s)) return s;
+  return null;
+}
+
+function needGuestLink(args) {
+  const slug = parseGuestLink(args.guest_link);
+  if (!slug) {
+    throw new ToolError("bad_link", "That isn't a Bringest guest link. It looks like https://bringest.com/e/… — ask the person for the link the host shared.");
+  }
+  return slug;
+}
+
+// Guest writes over MCP are throttled per event, so one busy event can't use
+// up the budget of every other agent user behind the same platform address.
+const guestBucket = async (slug) => `jbond:g:${await shortHash(slug)}`;
+
+function findItem(items, name) {
+  const norm = (t) => String(t).trim().toLowerCase();
+  const matches = items.filter((i) => norm(i.name) === norm(name));
+  if (matches.length === 1) return matches[0];
+  const names = items.map((i) => i.name).join(", ");
+  if (!matches.length) throw new ToolError("not_found", `No item called "${name}" on this list. The list has: ${names}.`);
+  throw new ToolError("ambiguous", `More than one item is called "${name}"; sign up on the guest page instead.`);
 }
 
 // Which event a call is about: the id in the link, then event_id, then the
@@ -379,6 +410,138 @@ export const tools = [
       };
     },
   },
+
+  /* ---- guest tools: need only the guest link ---- */
+
+  {
+    name: "get_guest_list",
+    title: "See a potluck as a guest",
+    description:
+      "Use when the person was invited to a potluck and has its guest link (bringest.com/e/…), not the host link: " +
+      "to see what's needed, who's bringing what, or before signing up. Returns the event and every item with its public sign-ups.",
+    readOnly: true,
+    inputSchema: {
+      type: "object",
+      properties: { guest_link: { type: "string", description: "The guest link the host shared, like https://bringest.com/e/…" } },
+      required: ["guest_link"],
+    },
+    async handler(args, ctx) {
+      const slug = needGuestLink(args);
+      const { event, items } = await api_(ctx, "GET", `public/${slug}`);
+      const summary = items.map((i) => {
+        const claimed = i.claims.reduce((n, c) => n + c.qty_claimed, 0);
+        return {
+          name: i.name,
+          needed: i.qty_needed,
+          claimed,
+          still_needed: Math.max(0, i.qty_needed - claimed),
+          ...(i.host_note ? { host_note: i.host_note } : {}),
+          sign_ups: i.claims.map((c) => ({
+            guest: c.guest_name,
+            qty: c.qty_claimed,
+            ...(c.dish_name ? { dish: c.dish_name } : {}),
+            ...(c.serve_temp ? { served: c.serve_temp } : {}),
+            ...(c.serves ? { serves: c.serves } : {}),
+            ...(c.guest_note ? { note: c.guest_note } : {}),
+          })),
+        };
+      });
+      const { event_id, ...shown } = eventFields(event);
+      return {
+        event: shown,
+        asks_hot_or_cold: !!event.ask_temp,
+        items: summary,
+        guest_link: links(ctx).guest(slug),
+      };
+    },
+  },
+  {
+    name: "sign_up",
+    title: "Sign up to bring something",
+    description:
+      "Use when the person, as a guest, wants to bring an item on a potluck list. Needs the guest link and the item's name as it appears on the list " +
+      "(call get_guest_list first if unsure). Returns a sign_up_id; keep it, because cancel_sign_up needs it. " +
+      "note_to_host is private to the host; note is visible to every guest.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        guest_link: { type: "string", description: "The guest link the host shared, like https://bringest.com/e/…" },
+        item: { type: "string", description: "The item's name, as it appears on the list." },
+        guest_name: { type: "string", description: "The person's name, as the host and other guests should see it." },
+        qty: { type: "integer", minimum: 1, maximum: 99, description: "How many of the item they'll bring. Default 1." },
+        dish: { type: "string", description: "What exactly they'll bring, e.g. \"Strawberry ponche\"." },
+        serves: { type: "integer", minimum: 1, maximum: 999, description: "How many people it feeds." },
+        served: { type: "string", enum: ["hot", "cold"], description: "Only if get_guest_list says asks_hot_or_cold." },
+        note: { type: "string", description: "A note every guest can see." },
+        note_to_host: { type: "string", description: "A note only the host can see." },
+      },
+      required: ["guest_link", "item", "guest_name"],
+    },
+    async handler(args, ctx) {
+      const slug = needGuestLink(args);
+      const bucket = await guestBucket(slug);
+      const { event, items } = await api_(ctx, "GET", `public/${slug}`);
+      if (event.archived) throw new ToolError("closed", "The host has closed this event to new sign-ups.");
+      const item = findItem(items, args.item);
+      const before = new Set(item.claims.map((c) => c.id));
+      const after = await api_(ctx, "POST", `items/${item.id}/claims`, {
+        bucket,
+        body: {
+          guest_name: args.guest_name,
+          qty_claimed: args.qty,
+          dish_name: args.dish,
+          serves: args.serves,
+          serve_temp: event.ask_temp ? args.served : undefined,
+          guest_note: args.note,
+          note_to_host: args.note_to_host,
+        },
+      });
+      const now = after.items.find((i) => i.id === item.id);
+      const mine = now && now.claims.filter((c) => !before.has(c.id) && c.guest_name === String(args.guest_name).trim().slice(0, 80)).pop();
+      const claimed = now ? now.claims.reduce((n, c) => n + c.qty_claimed, 0) : null;
+      return {
+        signed_up: { item: item.name, guest: args.guest_name, qty: args.qty || 1, ...(args.dish ? { dish: args.dish } : {}) },
+        ...(mine ? { sign_up_id: mine.id } : {}),
+        item_status: now ? { needed: now.qty_needed, claimed, still_needed: Math.max(0, now.qty_needed - claimed) } : undefined,
+        event: { title: event.title, ...(event.when_text ? { when: event.when_text } : {}), ...(event.location ? { location: event.location } : {}) },
+        guest_link: links(ctx).guest(slug),
+        keep_sign_up_id: "Keep sign_up_id in this conversation; cancel_sign_up needs it. Without it, the person can change the sign-up on the guest page.",
+      };
+    },
+  },
+  {
+    name: "cancel_sign_up",
+    title: "Cancel a sign-up",
+    description:
+      "Use when the person wants to undo a sign-up that sign_up made for them. Needs the guest link and the sign_up_id that sign_up returned. " +
+      "It can't cancel anyone else's sign-up; without the id, send the person to the guest page.",
+    destructive: true,
+    inputSchema: {
+      type: "object",
+      properties: {
+        guest_link: { type: "string", description: "The guest link the host shared, like https://bringest.com/e/…" },
+        sign_up_id: { type: "string", description: "The sign_up_id that sign_up returned." },
+      },
+      required: ["guest_link", "sign_up_id"],
+    },
+    async handler(args, ctx) {
+      const slug = needGuestLink(args);
+      const id = String(args.sign_up_id);
+      if (!/^[a-z0-9]{8,32}$/i.test(id)) throw new ToolError("bad_arguments", "That sign_up_id isn't valid.");
+      const { items } = await api_(ctx, "GET", `public/${slug}`);
+      const item = items.find((i) => i.claims.some((c) => c.id === id));
+      if (!item) throw new ToolError("not_found", "That sign-up isn't on this event's list; it may already be cancelled.");
+      const claim = item.claims.find((c) => c.id === id);
+      const after = await api_(ctx, "DELETE", `claims/${id}`, { bucket: await guestBucket(slug) });
+      const now = after.items.find((i) => i.id === item.id);
+      const claimed = now ? now.claims.reduce((n, c) => n + c.qty_claimed, 0) : 0;
+      return {
+        cancelled: { item: item.name, guest: claim.guest_name, qty: claim.qty_claimed },
+        item_status: now ? { needed: now.qty_needed, claimed, still_needed: Math.max(0, now.qty_needed - claimed) } : undefined,
+        guest_link: links(ctx).guest(slug),
+      };
+    },
+  },
 ];
 
 /* ---- analytics adapter -------------------------------------------------- */
@@ -404,7 +567,7 @@ export const server = {
     "Bringest is a potluck sign-up list: a host lists what's needed, shares one guest link, and guests claim items. " +
     "There are no accounts. The host link is the only key to an event, so treat it like a password: " +
     "don't post it anywhere, and remind the person to save it when create_event returns a new one. " +
-    "Share only guest_link with guests.",
+    "Share only guest_link with guests. A guest with only a guest link uses get_guest_list, sign_up and cancel_sign_up.",
   tools,
   track,
 };

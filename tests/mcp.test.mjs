@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
-import { onRequest as mcp, parseHostLink, whenTextFor } from "../functions/mcp.js";
+import { onRequest as mcp, parseHostLink, parseGuestLink, whenTextFor } from "../functions/mcp.js";
 import { onRequest as api } from "../functions/api/[[path]].js";
 import { handleMcp, ToolError, PROTOCOL_VERSIONS } from "../lib/jbond.js";
 import { gossipStats } from "../lib/gossip.js";
@@ -69,16 +69,18 @@ test("initialize answers an unknown version with the newest it has", async () =>
   assert.equal(body.result.protocolVersion, PROTOCOL_VERSIONS[0]);
 });
 
-test("tools/list shows five tools with read-only hints on the readers", async () => {
+test("tools/list shows the host and guest tools with read-only hints on the readers", async () => {
   const { body } = await agent().rpc("tools/list", {});
   const byName = Object.fromEntries(body.result.tools.map((t) => [t.name, t]));
-  assert.deepEqual(Object.keys(byName).sort(), ["add_items", "create_event", "get_event", "list_events", "remove_item"]);
+  assert.deepEqual(Object.keys(byName).sort(), ["add_items", "cancel_sign_up", "create_event", "get_event", "get_guest_list", "list_events", "remove_item", "sign_up"]);
   assert.equal(byName.get_event.annotations.readOnlyHint, true);
   assert.equal(byName.list_events.annotations.readOnlyHint, true);
   assert.equal(byName.create_event.annotations.readOnlyHint, false);
+  assert.equal(byName.get_guest_list.annotations.readOnlyHint, true);
   assert.equal(byName.remove_item.annotations.destructiveHint, true);
+  assert.equal(byName.cancel_sign_up.annotations.destructiveHint, true);
   for (const t of body.result.tools) {
-    if (t.name !== "remove_item") assert.equal(t.annotations.destructiveHint, false);
+    if (!["remove_item", "cancel_sign_up"].includes(t.name)) assert.equal(t.annotations.destructiveHint, false);
     assert.equal(t.handler, undefined);
   }
 });
@@ -248,6 +250,92 @@ test("remove_item removes unclaimed items and keeps anything a guest signed up f
 
   const empty = await a.call("remove_item", { host_link: made.host_link, items: [] });
   assert.equal(empty.isError, true);
+});
+
+/* ---- guest tools ------------------------------------------------------ */
+
+test("a guest with only the guest link can read the list, without private notes or ids", async () => {
+  const a = agent();
+  const made = (await a.call("create_event", { title: "Posada", items: ["Tamales", "Ponche"] })).data;
+  const host = parseHostLink(made.host_link).key;
+  const s1 = await a.call("sign_up", { guest_link: made.guest_link, item: "tamales", guest_name: "Paul", dish: "Rajas tamales", serves: 8, note_to_host: "Allergic to nuts" });
+  assert.equal(s1.isError, false);
+
+  const g = await a.call("get_guest_list", { guest_link: made.guest_link });
+  assert.equal(g.isError, false);
+  assert.equal(g.data.event.title, "Posada");
+  assert.equal(g.data.event.event_id, undefined);
+  const tamales = g.data.items.find((i) => i.name === "Tamales");
+  assert.deepEqual(tamales.sign_ups, [{ guest: "Paul", qty: 1, dish: "Rajas tamales", serves: 8 }]);
+  for (const leak of ["Allergic", host, s1.data.sign_up_id]) assert.ok(!g.text.includes(leak), `leaked ${leak}`);
+
+  // The host still sees the private note.
+  const h = await a.call("get_event", { host_link: made.host_link });
+  assert.equal(h.data.items[0].sign_ups[0].private_note_to_host, "Allergic to nuts");
+});
+
+test("sign_up returns an id, respects what's left, and the id cancels only that sign-up", async () => {
+  const a = agent();
+  const made = (await a.call("create_event", { title: "Brunch", items: [{ name: "Juice", qty_needed: 2 }] })).data;
+  const mine = await a.call("sign_up", { guest_link: made.guest_link, item: "Juice", guest_name: "Lisa" });
+  assert.match(mine.data.sign_up_id, /^[a-z0-9]{8,32}$/);
+  assert.deepEqual(mine.data.item_status, { needed: 2, claimed: 1, still_needed: 1 });
+
+  const other = await a.call("sign_up", { guest_link: made.guest_link, item: "Juice", guest_name: "Terry" });
+  assert.equal(other.isError, false);
+  const full = await a.call("sign_up", { guest_link: made.guest_link, item: "Juice", guest_name: "Erik" });
+  assert.equal(full.isError, true);
+  assert.match(full.text, /last one|still need/);
+
+  const missing = await a.call("sign_up", { guest_link: made.guest_link, item: "Piñata", guest_name: "Erik" });
+  assert.equal(missing.isError, true);
+  assert.match(missing.text, /Juice/);
+
+  const cancel = await a.call("cancel_sign_up", { guest_link: made.guest_link, sign_up_id: mine.data.sign_up_id });
+  assert.equal(cancel.isError, false);
+  assert.deepEqual(cancel.data.cancelled, { item: "Juice", guest: "Lisa", qty: 1 });
+  assert.deepEqual(cancel.data.item_status, { needed: 2, claimed: 1, still_needed: 1 });
+
+  const again = await a.call("cancel_sign_up", { guest_link: made.guest_link, sign_up_id: mine.data.sign_up_id });
+  assert.equal(again.isError, true);
+  const names = a.DB.raw.prepare("SELECT guest_name FROM claims").all().map((r) => r.guest_name);
+  assert.deepEqual(names, ["Terry"]);
+});
+
+test("a sign-up id from one event can't cancel through another event's link", async () => {
+  const a = agent();
+  const one = (await a.call("create_event", { title: "One", items: ["Chips"] })).data;
+  const two = (await a.call("create_event", { title: "Two", items: ["Salsa"] })).data;
+  const s = await a.call("sign_up", { guest_link: one.guest_link, item: "Chips", guest_name: "Ana" });
+  const wrong = await a.call("cancel_sign_up", { guest_link: two.guest_link, sign_up_id: s.data.sign_up_id });
+  assert.equal(wrong.isError, true);
+  assert.equal(a.DB.raw.prepare("SELECT COUNT(*) AS n FROM claims").get().n, 1);
+});
+
+test("hot or cold is passed only when the host asks for it; guest writes use per-event buckets", async () => {
+  const a = agent();
+  const made = (await a.call("create_event", { title: "Cena", items: ["Soup"] })).data;
+  await a.call("sign_up", { guest_link: made.guest_link, item: "Soup", guest_name: "Rosa", served: "hot" });
+  const row = a.DB.raw.prepare("SELECT serve_temp FROM claims").get();
+  const ask = a.DB.raw.prepare("SELECT ask_temp FROM events").get().ask_temp;
+  assert.equal(row.serve_temp, ask ? "hot" : null);
+  const buckets = a.DB.raw.prepare("SELECT id FROM write_rate").all().map((r) => r.id);
+  assert.ok(buckets.some((b) => /:jbond:g:/.test(b)));
+});
+
+test("bad guest links come back as tool errors", async () => {
+  const a = agent();
+  const r = await a.call("get_guest_list", { guest_link: "https://bringest.test/h/abc" });
+  assert.equal(r.isError, true);
+  assert.match(r.text, /guest link/);
+  const gone = await a.call("get_guest_list", { guest_link: "https://bringest.test/e/zzzzzzzzzzzz" });
+  assert.equal(gone.isError, true);
+});
+
+test("parseGuestLink takes links and bare slugs", () => {
+  assert.equal(parseGuestLink("https://bringest.com/e/6we78sjmtym6"), "6we78sjmtym6");
+  assert.equal(parseGuestLink("6we78sjmtym6"), "6we78sjmtym6");
+  assert.equal(parseGuestLink("https://bringest.com/h/xyz"), null);
 });
 
 /* ---- the core on its own ------------------------------------------------ */

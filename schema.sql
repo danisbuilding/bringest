@@ -143,7 +143,7 @@ CREATE TABLE IF NOT EXISTS excluded_hosts (
 -- outcome. Counts and time only: never arguments, results, keys or addresses.
 CREATE TABLE IF NOT EXISTS agent_calls (
   day  TEXT NOT NULL,          -- YYYY-MM-DD, UTC
-  tool TEXT NOT NULL,          -- create_event | add_items | remove_item | get_event | list_events
+  tool TEXT NOT NULL,          -- one row per tool name in functions/mcp.js
   ok   INTEGER NOT NULL,       -- 1 = succeeded, 0 = returned an error
   n    INTEGER NOT NULL DEFAULT 0,
   ms   INTEGER NOT NULL DEFAULT 0,  -- summed handler time
